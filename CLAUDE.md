@@ -8,6 +8,8 @@ Minimalist personal website built with Astro to showcase projects with metrics t
 
 ## Commands
 
+Requires Node >= 22.23.4 (see `.nvmrc`; Astro 7).
+
 ```bash
 npm run dev      # Start dev server at localhost:4321
 npm run build    # Production build
@@ -26,8 +28,8 @@ src/
 ├── pages/
 │   └── index.astro        # Single page with hero + projects
 ├── content/
-│   ├── config.ts          # Collection schema
 │   └── projects/          # Project markdown files
+├── content.config.ts      # Collection schema (glob loader)
 └── styles/
     └── global.css         # Tailwind CSS
 ```
