@@ -6,7 +6,7 @@ description:
 platform:
   es: "App iOS"
   en: "iOS app"
-status: building
+status: shipped
 startedAt: 2026-11-03
 logo: "/images/logos/nuvela.png"
 order: 3
