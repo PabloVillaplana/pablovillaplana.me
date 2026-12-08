@@ -1,0 +1,432 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SocialLinks from './SocialLinks.astro';
+import HeroPhysics from './HeroPhysics.astro';
+import { site } from '../data/site';
+import { getStampyStats, getXStats } from '../lib/live';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+// Inglés es el idioma por defecto (/); español vive en /es/.
+const home = lang === 'en' ? '/' : '/es/';
+const other = lang === 'en' ? { code: 'ES', href: '/es/' } : { code: 'EN', href: '/' };
+
+const [projects, stampy, x] = await Promise.all([
+  getCollection('projects'),
+  getStampyStats(),
+  getXStats(site.xHandle),
+]);
+const byOrder = (a: (typeof projects)[number], b: (typeof projects)[number]) =>
+  a.data.order - b.data.order;
+const building = projects.filter((p) => p.data.status === 'building').sort(byOrder);
+const shipped = projects.filter((p) => p.data.status === 'shipped').sort(byOrder);
+
+const num = new Intl.NumberFormat(lang === 'es' ? 'es-CR' : 'en-US');
+const usd = (n: number) => `$${num.format(n)}`;
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const date = new Intl.DateTimeFormat(lang === 'es' ? 'es-CR' : 'en-US', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const now = new Date();
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Mismo formato que usa el contador del navegador, para el HTML inicial. */
+function elapsed(since: Date) {
+  const s = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 1000));
+  return `${Math.floor(s / 86400)}d ${pad(Math.floor(s / 3600) % 24)}h ${pad(Math.floor(s / 60) % 60)}m ${pad(s % 60)}s`;
+}
+
+/** Métricas de un producto lanzado: en vivo si tiene API, si no las del archivo. */
+function metricsFor(p: (typeof projects)[number]) {
+  if (p.data.live === 'stampy' && stampy) {
+    return [
+      { value: num.format(stampy.clients), label: t('metric.clients') },
+      { value: num.format(stampy.cardsIssued), label: t('metric.cards') },
+      { value: num.format(stampy.subscriptions), label: t('metric.subscriptions') },
+      { value: usd(stampy.mrr), label: t('metric.mrr') },
+    ];
+  }
+  return p.data.metrics.map((m) => ({ value: m.value, label: m.label[lang] }));
+}
+
+// Por ahora StampyCards es el único producto que reporta ingresos.
+const totalMrr = stampy?.mrr ?? null;
+const goalPct = totalMrr === null ? 0 : Math.min(100, (totalMrr / site.mrrGoal) * 100);
+
+const rowCols = 'md:grid-cols-[minmax(0,1.55fr)_minmax(180px,0.78fr)_minmax(150px,0.55fr)]';
+---
+
+<BaseLayout lang={lang} title={t('meta.title')} description={t('meta.description')}>
+  <header class="flex min-h-[66px] items-center justify-between border-b border-line md:min-h-[78px]">
+    <a href={home} class="flex items-center gap-2.5 text-[15px] font-semibold hover:opacity-70">
+      <img src="/images/avatar.png" alt="" width="28" height="28" class="size-7 rounded-full" />
+      {site.domain}
+    </a>
+    <nav class="flex items-center gap-3 text-[13px] text-muted">
+      <a href="#proyectos" class="hover:text-accent">{t('nav.projects')}</a>
+      <span aria-hidden="true" class="max-sm:hidden">·</span>
+      <a href="#sobre-mi" class="hover:text-accent max-sm:hidden">{t('nav.about')}</a>
+      <a
+        href={other.href}
+        hreflang={other.code.toLowerCase()}
+        lang={other.code.toLowerCase()}
+        class="ml-1 rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent hover:text-accent"
+      >
+        {other.code}
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="relative isolate flex flex-col items-center px-1 pt-12 pb-36 text-center md:px-6 md:pt-20 md:pb-32">
+      <div class="hero-mesh"></div>
+      <HeroPhysics />
+
+      <div class="relative mb-4">
+        <img
+          src="/images/foto-perfil.jpeg"
+          alt={site.name}
+          width="84"
+          height="84"
+          class="size-[68px] rounded-full border-2 border-ink bg-white object-cover shadow-[0_7px_20px_rgb(60_40_20/0.12)] md:size-[84px]"
+        />
+        <!-- Avatar ilustrado, como insignia sobre la foto -->
+        <img
+          src="/images/avatar.png"
+          alt=""
+          width="36"
+          height="36"
+          class="absolute -right-2 -bottom-1.5 size-[30px] rounded-full border-2 border-white object-cover object-top md:size-9"
+        />
+      </div>
+
+      <div class="mb-3 inline-flex min-h-8 items-center gap-2 rounded-full bg-ink py-1 pr-3.5 pl-1.5 font-display text-sm font-semibold text-white shadow-[0_7px_18px_rgb(0_0_0/0.1)] md:text-[15px]">
+        <span class="grid size-5 place-items-center rounded-full bg-accent text-[10px]" aria-hidden="true">✦</span>
+        {site.name}
+      </div>
+
+      <a
+        href={site.xUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mb-5 inline-flex min-h-[26px] items-center gap-1.5 rounded-full border border-line bg-white/80 px-2.5 text-xs text-muted transition hover:-translate-y-px hover:border-accent"
+      >
+        <span class="text-[13px] text-ink" aria-hidden="true">𝕏</span>
+        {x ? (
+          <>
+            <strong class="font-display text-[13px] text-ink">{compact.format(x.followers)}</strong>
+            {t('hero.followers')}
+          </>
+        ) : (
+          <span>@{site.xHandle}</span>
+        )}
+      </a>
+
+      <h1 class="mb-5 max-w-[850px] font-display text-[clamp(32px,8.8vw,42px)] leading-[1.02] font-bold tracking-[-0.05em] md:text-[clamp(38px,4.4vw,62px)] md:leading-none">
+        {t('hero.title')}
+      </h1>
+      <p class="max-w-[660px] text-[13px] leading-[1.7] text-muted md:text-base">
+        {t('hero.subtitle')}
+      </p>
+
+      <!-- Meta pública de ingresos -->
+      {totalMrr !== null && (
+        <div class="mt-7 w-full max-w-[440px] rounded-xl border border-line bg-white px-4 py-3.5 text-left">
+          <div class="mb-2.5 flex items-baseline justify-between gap-3">
+            <span class="text-[10px] font-semibold tracking-[0.06em] text-muted uppercase">{t('goal.label')}</span>
+            <span class="font-display text-sm whitespace-nowrap">
+              <strong class="text-lg">{usd(totalMrr)}</strong>
+              <span class="text-faint"> {t('goal.of')} {usd(site.mrrGoal)}{t('goal.perMonth')}</span>
+            </span>
+          </div>
+          <div
+            class="h-2 overflow-hidden rounded-full bg-line-soft"
+            role="progressbar"
+            aria-label={t('goal.label')}
+            aria-valuemin="0"
+            aria-valuemax={site.mrrGoal}
+            aria-valuenow={totalMrr}
+          >
+            <span class="block h-full rounded-full bg-accent" style={`width:${goalPct}%`}></span>
+          </div>
+        </div>
+      )}
+
+      <div class="mt-7 flex w-full flex-col items-center gap-4 sm:w-auto sm:flex-row sm:gap-5">
+        <a
+          href={site.xUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-lg bg-ink px-5 font-display text-sm font-semibold text-white transition hover:bg-accent sm:w-auto"
+        >
+          <span aria-hidden="true">𝕏</span>
+          {t('hero.cta')}
+        </a>
+        <SocialLinks />
+      </div>
+    </section>
+
+    <!-- Construyendo ahora -->
+    <section id="proyectos" class="scroll-mt-6 border-t border-line pt-14 pb-16 md:pt-[68px] md:pb-20">
+      <div class="mb-5 flex items-end justify-between gap-6 md:mb-6">
+        <div>
+          <span class="kicker">{t('building.kicker')}</span>
+          <h2 class="section-title">{t('building.title')}</h2>
+        </div>
+        <span class="mb-1 inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap text-muted">
+          <i class="size-[7px] animate-pulse-dot rounded-full bg-live"></i>
+          {t('building.live')}
+        </span>
+      </div>
+
+      <div class="table-card">
+        <div class:list={['table-head', rowCols]}>
+          <span>{t('building.colProject')}</span>
+          <span>{t('building.colTime')}</span>
+          <span>{t('building.colProgress')}</span>
+        </div>
+
+        {building.map((p, i) => (
+          <article class:list={['grid grid-cols-2 items-center gap-x-3.5 gap-y-4 border-b border-line-soft px-4 py-[18px] transition-colors last:border-b-0 hover:bg-paper md:gap-x-6 md:px-5', rowCols]}>
+            <div class="col-span-2 grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3 md:col-span-1 md:grid-cols-[42px_minmax(0,1fr)] md:gap-3.5">
+              {p.data.logo ? (
+                <img src={p.data.logo} alt="" width="42" height="42" loading="lazy" class="badge-logo" />
+              ) : (
+                <span class="badge-num" aria-hidden="true">{i + 1}</span>
+              )}
+              <div>
+                <div class="mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                  <h3 class="text-[17px] leading-[1.15] font-bold tracking-[-0.025em] md:text-[19px]">
+                    {p.data.url ? (
+                      <a href={p.data.url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 hover:text-accent">
+                        {p.data.title}
+                        <span class="text-xs text-accent" aria-hidden="true">↗</span>
+                      </a>
+                    ) : (
+                      p.data.title
+                    )}
+                  </h3>
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-live-soft px-2 py-1 text-[10px] font-semibold text-live uppercase">
+                    <i class="size-1.5 animate-pulse-dot rounded-full bg-live"></i>
+                    {t('building.status')}
+                  </span>
+                </div>
+                <p class="mb-2 max-w-[400px] font-mono text-[11px] leading-[1.55] text-muted md:text-xs">
+                  {p.data.description[lang]}
+                </p>
+                <span class="font-mono text-[10px] text-faint">{p.data.platform[lang]}</span>
+              </div>
+            </div>
+
+            <div class="self-stretch border-t border-line-soft pt-3 md:self-auto md:border-0 md:pt-0">
+              <span class="cell-label">{t('building.colTime')}</span>
+              <strong
+                class="mb-1.5 block text-xs text-ink tabular-nums md:text-[13px]"
+                data-since={p.data.startedAt.toISOString()}
+              >
+                {elapsed(p.data.startedAt)}
+              </strong>
+              <small class="font-mono text-[10px] text-faint">{t('building.counting')}</small>
+            </div>
+
+            <div class="self-stretch border-t border-line-soft pt-3 md:self-auto md:border-0 md:pt-0">
+              <span class="cell-label">{t('building.colProgress')}</span>
+              {p.data.progress !== undefined ? (
+                <>
+                  <div class="mb-2.5 flex items-baseline justify-between gap-2">
+                    <strong class="text-xl md:text-[22px]">{p.data.progress}%</strong>
+                    <span class="font-mono text-[10px] text-faint max-md:hidden">{t('building.inProgress')}</span>
+                  </div>
+                  <div
+                    class="h-[9px] overflow-hidden rounded-full bg-line-soft"
+                    role="progressbar"
+                    aria-label={`${t('building.colProgress')}: ${p.data.title}`}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow={p.data.progress}
+                  >
+                    <span class="block h-full rounded-full bg-accent" style={`width:${p.data.progress}%`}></span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span class="mb-1.5 block font-mono text-[10px] text-faint">{t('building.since')}</span>
+                  <strong class="block text-xs md:text-[13px]">{date.format(p.data.startedAt)}</strong>
+                </>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <!-- Lanzados -->
+    <section class="pb-16 md:pb-20">
+      <div class="mb-5 flex items-end justify-between gap-6 md:mb-6">
+        <div>
+          <span class="kicker">{t('shipped.kicker')}</span>
+          <h2 class="section-title">{t('shipped.title')}</h2>
+        </div>
+        <span class="mb-1 inline-flex items-center gap-1.5 text-[11px] whitespace-nowrap text-live">
+          <i class="grid size-[18px] place-items-center rounded-full bg-live-soft font-bold not-italic" aria-hidden="true">✓</i>
+          {t('shipped.label')}
+        </span>
+      </div>
+
+      <div class="table-card">
+        <div class:list={['table-head', rowCols]}>
+          <span>{t('shipped.colApp')}</span>
+          <span>{t('shipped.colPlatform')}</span>
+          <span>{t('shipped.colSince')}</span>
+        </div>
+
+        {shipped.map((p, i) => {
+          const metrics = metricsFor(p);
+          return (
+            <article class="border-b border-line-soft last:border-b-0">
+              <div class:list={['grid grid-cols-2 items-center gap-x-3.5 gap-y-3 px-4 py-[18px] md:gap-x-6 md:px-5', rowCols]}>
+                <div class="col-span-2 grid grid-cols-[36px_minmax(0,1fr)] items-start gap-3 md:col-span-1 md:grid-cols-[42px_minmax(0,1fr)] md:gap-3.5">
+                  {p.data.logo ? (
+                <img src={p.data.logo} alt="" width="42" height="42" loading="lazy" class="badge-logo" />
+              ) : (
+                <span class="badge-num" aria-hidden="true">{i + 1}</span>
+              )}
+                  <div>
+                    <h3 class="mb-1.5 text-[17px] leading-[1.15] font-bold tracking-[-0.025em] md:text-[19px]">
+                      {p.data.url ? (
+                        <a href={p.data.url} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 hover:text-accent">
+                          {p.data.title}
+                          <span class="text-xs text-accent" aria-hidden="true">↗</span>
+                        </a>
+                      ) : (
+                        p.data.title
+                      )}
+                    </h3>
+                    <p class="max-w-[400px] font-mono text-[11px] leading-[1.55] text-muted md:text-xs">
+                      {p.data.description[lang]}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="self-stretch border-t border-line-soft pt-3 md:self-auto md:border-0 md:pt-0">
+                  <span class="cell-label">{t('shipped.colPlatform')}</span>
+                  <strong class="inline-flex items-center gap-1.5 text-xs md:text-[13px]">
+                    <i class="size-[7px] shrink-0 rounded-full bg-live"></i>
+                    {p.data.platform[lang]}
+                  </strong>
+                </div>
+
+                <div class="self-stretch border-t border-line-soft pt-3 md:self-auto md:border-0 md:pt-0">
+                  <span class="cell-label">{t('shipped.colSince')}</span>
+                  <strong class="block text-xs md:text-[13px]">{date.format(p.data.startedAt)}</strong>
+                </div>
+              </div>
+
+              {metrics.length > 0 ? (
+                <dl class="grid grid-cols-2 border-t border-line-soft bg-paper/60 md:grid-cols-4">
+                  {metrics.map((m) => (
+                    <div class="flex flex-col-reverse gap-1.5 border-line-soft px-4 py-3.5 max-md:odd:border-r max-md:nth-[n+3]:border-t md:border-r md:px-5 md:last:border-r-0">
+                      <dt class="font-mono text-[10px] text-faint">{m.label}</dt>
+                      <dd class="text-2xl leading-none font-bold tabular-nums md:text-[28px]">{m.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p class="border-t border-line-soft bg-paper/60 px-4 py-3 font-mono text-[10px] text-faint md:px-5">
+                  {t('shipped.pending')}
+                </p>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+
+    <!-- Sobre mí -->
+    <section id="sobre-mi" class="scroll-mt-6 border-t border-line px-1 py-16 text-center md:px-[7%] md:py-20">
+      <span class="kicker mb-4">{t('about.kicker')}</span>
+      <h2 class="mx-auto mb-5 max-w-[740px] font-display text-[clamp(28px,3.3vw,45px)] leading-[1.06] font-semibold tracking-[-0.045em]">
+        {t('about.title')}
+      </h2>
+      <p class="mx-auto max-w-[650px] text-[13px] leading-[1.75] text-muted">{t('about.p1')}</p>
+      <p class="mx-auto mt-3.5 max-w-[650px] text-[13px] leading-[1.75] text-muted">{t('about.p2')}</p>
+
+      <dl class="mx-auto mt-7 grid max-w-[650px] overflow-hidden rounded-[10px] border border-line bg-white sm:grid-cols-3">
+        <div class="flex min-h-[68px] flex-col-reverse items-center justify-center gap-1 border-line-soft max-sm:border-b sm:border-r">
+          <dt class="text-[10px] text-muted">{t('about.statBuilding')}</dt>
+          <dd class="font-display text-lg font-bold">{building.length}</dd>
+        </div>
+        <div class="flex min-h-[68px] flex-col-reverse items-center justify-center gap-1 border-line-soft max-sm:border-b sm:border-r">
+          <dt class="text-[10px] text-muted">{t('about.statShipped')}</dt>
+          <dd class="font-display text-lg font-bold">{shipped.length}</dd>
+        </div>
+        <div class="flex min-h-[68px] flex-col-reverse items-center justify-center gap-1">
+          <dt class="text-[10px] text-muted">{x ? `${t('hero.followers')} 𝕏` : t('about.statMrr')}</dt>
+          <dd class="font-display text-lg font-bold">
+            {x ? num.format(x.followers) : totalMrr !== null ? usd(totalMrr) : '—'}
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- Próximamente -->
+    <section class="relative isolate overflow-hidden border-t border-line px-[5%] py-[72px] text-center font-display md:px-[7%] md:py-[88px]">
+      <div
+        class="absolute top-1/2 left-1/2 -z-10 h-[230px] w-[430px] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(rgb(232_80_26/0.11),rgb(255_194_111/0.05)_48%,transparent_72%)]"
+        aria-hidden="true"
+      >
+      </div>
+      <span class="kicker mb-4">{t('soon.kicker')}</span>
+      <h2 class="mx-auto mb-4 max-w-[720px] text-[clamp(28px,4vw,50px)] leading-none font-bold tracking-[-0.05em]">
+        {t('soon.title')}
+      </h2>
+      <p class="mx-auto max-w-[590px] font-mono text-xs leading-[1.75] text-muted md:text-sm">{t('soon.body')}</p>
+      <a
+        href={site.xUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mt-6 inline-flex animate-float items-center gap-2 rounded-full border border-line bg-white/80 px-3 py-2 text-[11px] font-semibold text-accent hover:border-accent"
+      >
+        {t('soon.status')}
+        <span aria-hidden="true">→</span>
+      </a>
+    </section>
+  </main>
+
+  <footer class="flex min-h-[95px] flex-col items-start justify-center gap-4 border-t border-line py-6 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
+    <p>
+      © {now.getUTCFullYear()} {site.name} · {t('footer.updated')}{' '}
+      <time datetime={now.toISOString()}>{date.format(now)}</time>
+    </p>
+    <SocialLinks />
+  </footer>
+</BaseLayout>
+
+<script>
+  // Contador en vivo: cada [data-since] muestra el tiempo desde esa fecha.
+  const cells = document.querySelectorAll<HTMLElement>('[data-since]');
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  function tick() {
+    const now = Date.now();
+    for (const el of cells) {
+      const s = Math.max(0, Math.floor((now - Date.parse(el.dataset.since!)) / 1000));
+      el.textContent = `${Math.floor(s / 86400)}d ${pad(Math.floor(s / 3600) % 24)}h ${pad(Math.floor(s / 60) % 60)}m ${pad(s % 60)}s`;
+    }
+  }
+
+  if (cells.length) {
+    tick();
+    setInterval(tick, 1000);
+  }
+</script>

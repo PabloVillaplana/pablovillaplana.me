@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Recompila cada día para refrescar las métricas en vivo (StampyCards, X).
+  schedule:
+    - cron: "0 12 * * *"
 
 permissions:
   contents: read

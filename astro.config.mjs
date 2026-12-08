@@ -10,5 +10,9 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss()]
   },
-  integrations: [sitemap()]
+  integrations: [
+    sitemap({
+      i18n: { defaultLocale: 'en', locales: { es: 'es', en: 'en' } }
+    })
+  ]
 });
