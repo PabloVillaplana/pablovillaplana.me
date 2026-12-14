@@ -130,6 +130,8 @@ function buildSnapshot({ cycles, recoveries, sleeps, workouts }) {
       ? local(s.end, s.timezone_offset).slice(0, 10)
       : local(c.start, c.timezone_offset, 8 * 3_600_000).slice(0, 10);
     const st = s?.score.stage_summary;
+    // Un ciclo sin sueño registrado no debe pisar un día que sí lo tiene.
+    if (!s && byDate.get(date)?.asleepMin != null) continue;
     byDate.set(date, {
       date,
       strain: scored(c) ? round(c.score.strain, 1) : null,
