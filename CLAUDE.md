@@ -46,7 +46,7 @@ src/
 ├── data/site.ts           # Name, X handle, GitHub user, MRR goal
 ├── i18n/ui.ts             # All UI copy, in both languages
 ├── lib/live.ts            # Build-time fetches: StampyCards and Cuadrilly APIs, X followers, GitHub activity
-├── data/health.json       # WHOOP snapshot, committed daily by the health-sync workflow
+├── data/health.json       # WHOOP snapshot, committed every 4 hours by the health-sync workflow
 ├── lib/health.ts          # Reads src/data/health.json for the health page
 └── styles/
     └── global.css         # Tailwind CSS theme tokens and shared classes
@@ -81,12 +81,12 @@ order: 1                      # Display order within its table (lower = first)
 
 - Publish only real numbers. Never invent or estimate a metric; leave it out and the row shows "Métricas por publicar".
 - StampyCards and Cuadrilly metrics and the X follower count are fetched at build time in `src/lib/live.ts`. If a fetch fails the page hides that number.
-- The daily health-sync commit redeploys the site, so these numbers stay fresh.
+- The health-sync commit (every 4 hours) redeploys the site, so these numbers stay fresh.
 
 ## Hosting and health data (WHOOP)
 
 - The live site is served by Vercel, which rebuilds on every push to `main`. It has no WHOOP credentials, so everything the health page needs must be in the repo.
-- `.github/workflows/health-sync.yml` runs daily: `scripts/health-sync.mjs` reads the last 12 months from the WHOOP API into `src/data/health.json`, and the workflow commits it. That push is what redeploys the site each day (and refreshes the other live metrics).
+- `.github/workflows/health-sync.yml` runs every 4 hours: `scripts/health-sync.mjs` reads the last 12 months from the WHOOP API into `src/data/health.json`, and the workflow commits it. That push is what redeploys the site (and refreshes the other live metrics).
 - WHOOP rotates the refresh token on every use. The sync saves the new one back to the `WHOOP_REFRESH_TOKEN` repo secret with `gh`, using the `SECRETS_WRITE_TOKEN` secret (a fine-grained token with secrets write access). Only that workflow may use the refresh token; never add a second consumer.
 - If WHOOP fails the committed snapshot stays as it was. If the token is lost, run `npm run whoop:auth` again.
 - `.github/workflows/deploy.yml` still deploys to GitHub Pages, but the domain does not point there.

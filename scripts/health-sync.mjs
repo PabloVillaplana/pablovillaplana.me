@@ -1,7 +1,7 @@
 // Descarga los últimos 12 meses de WHOOP y guarda un resumen en
 // src/data/health.json, que es lo que dibuja la página de salud.
 //
-// Uso: npm run health:sync   (lo corre a diario .github/workflows/health-sync.yml,
+// Uso: npm run health:sync   (lo corre cada 4 horas .github/workflows/health-sync.yml,
 // que luego hace commit del archivo; ese push es el que redespliega el sitio)
 //
 // WHOOP rota el refresh token en cada uso: el anterior deja de servir. Por eso

@@ -1,13 +1,14 @@
 name: Sync health data
 
-# Lee WHOOP una vez al día y hace commit de src/data/health.json. El sitio lo
-# sirve Vercel, que reconstruye en cada push a main: este commit diario es lo
-# que refresca la página de salud y, de paso, las demás métricas en vivo.
+# Lee WHOOP cada 4 horas y hace commit de src/data/health.json. El sitio lo
+# sirve Vercel, que reconstruye en cada push a main: ese commit es lo que
+# refresca la página de salud y, de paso, las demás métricas en vivo.
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 13 * * *"
+    # 01, 05, 09, 13, 17 y 21 UTC (19, 23, 03, 07, 11 y 15 en Costa Rica).
+    - cron: "0 1/4 * * *"
 
 permissions:
   contents: write

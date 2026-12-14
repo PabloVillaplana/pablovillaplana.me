@@ -45,11 +45,11 @@ export const ui = {
     'nav.health': 'Salud',
     'health.meta.title': 'Salud — Pablo Villaplana',
     'health.meta.description':
-      'Sueño, recuperación y entrenamiento de Pablo Villaplana, con datos reales de WHOOP actualizados cada día.',
+      'Sueño, recuperación y entrenamiento de Pablo Villaplana, con datos reales de WHOOP actualizados cada 4 horas.',
     'health.kicker': 'SALUD',
     'health.title': 'Sueño, recuperación y entrenamiento',
     'health.subtitle':
-      'Los mismos números que veo en mi WHOOP, publicados tal cual. Se actualizan una vez al día.',
+      'Los mismos números que veo en mi WHOOP, publicados tal cual. Se actualizan cada 4 horas.',
     'health.seeAll': 'Toda mi salud',
     'health.empty': 'Todavía no hay datos publicados. Vuelve pronto.',
     'health.sleep': 'Sueño',
@@ -158,11 +158,11 @@ export const ui = {
     'nav.health': 'Health',
     'health.meta.title': 'Health — Pablo Villaplana',
     'health.meta.description':
-      "Pablo Villaplana's sleep, recovery and training, with real WHOOP data refreshed every day.",
+      "Pablo Villaplana's sleep, recovery and training, with real WHOOP data refreshed every 4 hours.",
     'health.kicker': 'HEALTH',
     'health.title': 'Sleep, recovery and training',
     'health.subtitle':
-      'The same numbers I see on my WHOOP, published as they are. Refreshed once a day.',
+      'The same numbers I see on my WHOOP, published as they are. Refreshed every 4 hours.',
     'health.seeAll': 'All health data',
     'health.empty': 'No data published yet. Check back soon.',
     'health.sleep': 'Sleep',
