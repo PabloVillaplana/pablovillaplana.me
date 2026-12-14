@@ -39,6 +39,25 @@ export interface HealthSnapshot {
   workouts: HealthWorkout[];
 }
 
+/**
+ * Colores de la app de WHOOP: sueño azul grisáceo, esfuerzo azul y la
+ * recuperación según su zona. Las rampas son tonos de esos mismos colores.
+ */
+export const whoop = {
+  sleep: '#7BA1BB',
+  strain: '#0093E7',
+  high: '#16EC06',
+  mid: '#FFDE00',
+  low: '#FF0026',
+  /** Etapas del sueño, de la más profunda a despierto. */
+  stages: ['#2F5F7E', '#7BA1BB', '#BCD0DD', '#E3E0D8'],
+  /** Esfuerzo del día, de descanso a máximo. */
+  heat: ['#ebe8e1', '#BDE2F8', '#6FBFF0', '#0093E7', '#005C93'],
+} as const;
+
+export const recoveryColor = (score: number | null) =>
+  score === null || score >= 67 ? whoop.high : score >= 34 ? whoop.mid : whoop.low;
+
 let cached: HealthSnapshot | null | undefined;
 
 export function getHealth(): HealthSnapshot | null {

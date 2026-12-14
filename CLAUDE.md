@@ -23,10 +23,12 @@ npm run whoop:auth   # One-time WHOOP login; stores the credentials as repo secr
 ```
 src/
 ├── components/
-│   ├── HomePage.astro     # The home page (hero, tables, about, coming soon); takes `lang`
+│   ├── HomePage.astro     # The home page (hero, project cards, about, coming soon); takes `lang`
 │   ├── HealthPage.astro   # The health page (today, recovery, sleep, training); takes `lang`
+│   ├── GithubStats.astro  # GitHub contributions of the last year on the home page
+│   ├── HealthTeaser.astro # Health card in the hero (three rings), links to the health page
+│   ├── Rings.astro        # Sleep / recovery / strain rings for one day
 │   ├── LineChart.astro    # Single-series line chart used by the health page
-│   ├── SiteHeader.astro   # Shared header and nav
 │   ├── HeroPhysics.astro  # Falling, draggable logo tiles in the hero (tech + own brands)
 │   └── SocialLinks.astro  # GitHub / LinkedIn / X / Instagram icons
 ├── layouts/
@@ -39,9 +41,9 @@ src/
 ├── content/
 │   └── projects/          # One markdown file per project
 ├── content.config.ts      # Collection schema (glob loader)
-├── data/site.ts           # Name, X handle, MRR goal
+├── data/site.ts           # Name, X handle, GitHub user, MRR goal
 ├── i18n/ui.ts             # All UI copy, in both languages
-├── lib/live.ts            # Build-time fetches: StampyCards and Cuadrilly APIs, X followers
+├── lib/live.ts            # Build-time fetches: StampyCards and Cuadrilly APIs, X followers, GitHub activity
 ├── data/health.json       # WHOOP snapshot, committed daily by the health-sync workflow
 ├── lib/health.ts          # Reads src/data/health.json for the health page
 └── styles/
@@ -89,7 +91,10 @@ order: 1                      # Display order within its table (lower = first)
 
 ## Design
 
-- Single page, bilingual. Any copy change goes in `src/i18n/ui.ts` for both languages.
+- Two pages, bilingual. Any copy change goes in `src/i18n/ui.ts` for both languages.
+- No header. On the home page the language switch and the health card live in the hero; the health page has a pill back to the home page.
 - Paper background, ink text, one orange accent, green only for "live" status.
+- Exception: the GitHub calendar uses GitHub's greens.
+- Exception: health data (the hero card and the health page) uses WHOOP's own colors, defined in `src/lib/health.ts`: blue-gray sleep, blue strain, green/yellow/red recovery by zone.
 - Fonts: Bricolage Grotesque (headings), JetBrains Mono (body).
-- Projects are shown as bordered tables that collapse to stacked cells on mobile.
+- Projects are shown as cards in a two-column grid (one column on mobile); a shipped product shows its MRR next to its name.

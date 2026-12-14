@@ -4,6 +4,7 @@ export const site = {
   domain: 'pablovillaplana.me',
   xHandle: 'villaplanajp',
   xUrl: 'https://x.com/villaplanajp',
+  githubUser: 'PabloVillaplana',
   /** Meta pública de ingresos recurrentes mensuales, en USD. */
   mrrGoal: 10_000,
 } as const;

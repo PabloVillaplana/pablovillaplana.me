@@ -1,0 +1,59 @@
+---
+// Los tres anillos de un día: sueño, recuperación y esfuerzo.
+import { whoop, recoveryColor, type HealthDay } from '../lib/health';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  day: HealthDay;
+  /** Anillos más grandes, para la página de salud. */
+  large?: boolean;
+}
+
+const { lang, day, large = false } = Astro.props;
+const t = useTranslations(lang);
+const num = new Intl.NumberFormat(lang === 'es' ? 'es-CR' : 'en-US', { maximumFractionDigits: 1 });
+
+// El esfuerzo de WHOOP va de 0 a 21; sueño y recuperación son porcentajes.
+const R = 42;
+const LENGTH = 2 * Math.PI * R;
+const ring = (label: string, value: number | null, max: number, suffix: string, color: string) => ({
+  label,
+  color,
+  text: value === null ? '—' : `${num.format(value)}${suffix}`,
+  dash: value === null ? 0 : (Math.min(max, Math.max(0, value)) / max) * LENGTH,
+});
+const rings = [
+  ring(t('health.sleep'), day.sleepPerf, 100, '%', whoop.sleep),
+  ring(t('health.recovery'), day.recovery, 100, '%', recoveryColor(day.recovery)),
+  ring(t('health.strain'), day.strain, 21, '', whoop.strain),
+];
+---
+
+<dl class="grid grid-cols-3 gap-3">
+  {rings.map((r) => (
+    <div class="flex flex-col items-center gap-2">
+      <dd class:list={['relative m-0 grid place-items-center', large ? 'size-[88px] sm:size-[116px]' : 'size-[84px] sm:size-24']}>
+        <svg viewBox="0 0 100 100" class="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+          <circle cx="50" cy="50" r={R} fill="none" stroke="var(--color-line-soft)" stroke-width="7" />
+          {r.dash > 0 && (
+            <circle
+              cx="50"
+              cy="50"
+              r={R}
+              fill="none"
+              stroke={r.color}
+              stroke-width="7"
+              stroke-linecap="round"
+              stroke-dasharray={`${r.dash.toFixed(1)} ${LENGTH.toFixed(1)}`}
+            />
+          )}
+        </svg>
+        <strong class:list={['relative font-display leading-none font-bold tracking-[-0.03em]', large ? 'text-[22px] sm:text-[30px]' : 'text-[21px] sm:text-2xl']}>
+          {r.text}
+        </strong>
+      </dd>
+      <dt class="text-[11px] text-muted">{r.label}</dt>
+    </div>
+  ))}
+</dl>

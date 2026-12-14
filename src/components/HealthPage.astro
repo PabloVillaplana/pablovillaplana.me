@@ -1,10 +1,10 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
 import LineChart from './LineChart.astro';
-import SiteHeader from './SiteHeader.astro';
+import Rings from './Rings.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
 import SocialLinks from './SocialLinks.astro';
 import { site } from '../data/site';
-import { avg, avgClock, getHealth, rolling, type HealthDay } from '../lib/health';
+import { avg, avgClock, getHealth, recoveryColor, rolling, whoop, type HealthDay } from '../lib/health';
 import { sportName, useTranslations, type Lang } from '../i18n/ui';
 
 interface Props {
@@ -14,6 +14,8 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 const paths = { en: '/health/', es: '/es/salud/' };
+const home = lang === 'en' ? '/' : '/es/';
+const other = lang === 'en' ? { code: 'ES', href: paths.es } : { code: 'EN', href: paths.en };
 const snap = getHealth();
 
 const loc = lang === 'es' ? 'es-CR' : 'en-US';
@@ -72,11 +74,10 @@ const m6Dates = m6.map((d) => d.date);
 const recScores = m6.map((d) => d.day?.recovery ?? null);
 const recCount = (lo: number, hi: number) => recScores.filter((s) => s !== null && s >= lo && s <= hi).length;
 const recBands = [
-  { n: recCount(67, 100), label: t('health.recHigh'), color: 'bg-ink' },
-  { n: recCount(34, 66), label: t('health.recMid'), color: 'bg-[#a9a59c]' },
-  { n: recCount(0, 33), label: t('health.recLow'), color: 'bg-accent' },
+  { n: recCount(67, 100), label: t('health.recHigh'), color: whoop.high },
+  { n: recCount(34, 66), label: t('health.recMid'), color: whoop.mid },
+  { n: recCount(0, 33), label: t('health.recLow'), color: whoop.low },
 ];
-const recColor = (s: number) => (s >= 67 ? recBands[0] : s >= 34 ? recBands[1] : recBands[2]).color;
 
 function trend(key: 'hrv' | 'rhr', unit: string, step: number) {
   const raw = m6.map((d) => d.day?.[key] ?? null);
@@ -121,10 +122,10 @@ const avgBed = avgClock(m1.map((d) => d.day?.bed ?? null));
 const avgWake = avgClock(m1.map((d) => d.day?.wake ?? null));
 
 const stageDefs = [
-  { key: 'deepMin', label: t('health.deep'), color: '#7a2608', ink: '#fff' },
-  { key: 'remMin', label: t('health.rem'), color: '#e8501a', ink: '#fff' },
-  { key: 'lightMin', label: t('health.light'), color: '#f0946a', ink: '#161513' },
-  { key: 'awakeMin', label: t('health.awakeStage'), color: '#cfcbc1', ink: '#161513' },
+  { key: 'deepMin', label: t('health.deep'), color: whoop.stages[0], ink: '#fff' },
+  { key: 'remMin', label: t('health.rem'), color: whoop.stages[1], ink: '#161513' },
+  { key: 'lightMin', label: t('health.light'), color: whoop.stages[2], ink: '#161513' },
+  { key: 'awakeMin', label: t('health.awakeStage'), color: whoop.stages[3], ink: '#161513' },
 ] as const;
 const stageMins = stageDefs.map((s) => avg(m1.map((d) => d.day?.[s.key] ?? null)) ?? 0);
 const stageTotal = stageMins.reduce((a, b) => a + b, 0);
@@ -155,7 +156,7 @@ const totalHours = workouts.reduce((a, w) => a + w.min, 0) / 60;
 // Calendario: columnas de semanas (lunes arriba) que terminan en el último día.
 const weekday = (end.getUTCDay() + 6) % 7;
 const cells = lastDays(52 * 7 + weekday + 1);
-const heat = ['#ebe8e1', '#f0946a', '#e8501a', '#c23f10', '#7a2608'];
+const heat = whoop.heat;
 const heatLevel = (s: number) => (s < 6 ? 0 : s < 10 ? 1 : s < 14 ? 2 : s < 18 ? 3 : 4);
 const heatMonths = Array.from({ length: Math.ceil(cells.length / 7) }, (_, c) => {
   const d = cells[c * 7].date;
@@ -182,43 +183,51 @@ for (const w of [...workouts].reverse()) {
   if (d < recentFrom) break;
   recentDays.set(d, [...(recentDays.get(d) ?? []), w]);
 }
-
-const today = latest && [
-  { label: t('health.sleep'), value: dash(latest.sleepPerf, '%') },
-  { label: t('health.recovery'), value: dash(latest.recovery, '%') },
-  { label: t('health.strain'), value: dash(latest.strain) },
-];
 ---
 
 <BaseLayout lang={lang} title={t('health.meta.title')} description={t('health.meta.description')} paths={paths}>
-  <SiteHeader lang={lang} otherHref={lang === 'en' ? paths.es : paths.en} current="health" />
+  <main class="pt-5 pb-16 md:pb-20">
+    <div class="flex items-center justify-between gap-4">
+      <a
+        href={home}
+        class="inline-flex items-center gap-2 rounded-full border border-line bg-white py-1 pr-3.5 pl-1 font-display text-[13px] font-semibold transition hover:border-accent hover:text-accent"
+      >
+        <img src="/images/foto-perfil.jpeg" alt="" width="26" height="26" class="size-[26px] rounded-full object-cover" />
+        <span aria-hidden="true">←</span>
+        {site.name}
+      </a>
+      <a
+        href={other.href}
+        hreflang={other.code.toLowerCase()}
+        lang={other.code.toLowerCase()}
+        class="rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent hover:text-accent"
+      >
+        {other.code}
+      </a>
+    </div>
 
-  <main class="pb-16 md:pb-20">
-    <section class="pt-12 pb-10 md:pt-16 md:pb-12">
-      <span class="kicker">{t('health.kicker')}</span>
-      <h1 class="mb-4 max-w-[720px] font-display text-[clamp(30px,7vw,40px)] leading-[1.03] font-bold tracking-[-0.045em] md:text-[clamp(36px,4vw,52px)]">
-        {t('health.title')}
-      </h1>
-      <p class="max-w-[620px] text-[13px] leading-[1.7] text-muted md:text-sm">{t('health.subtitle')}</p>
+    <section class="grid items-center gap-8 pt-10 pb-12 md:grid-cols-[minmax(0,1fr)_minmax(0,420px)] md:gap-12 md:pt-14 md:pb-16">
+      <div>
+        <span class="kicker">{t('health.kicker')}</span>
+        <h1 class="mb-4 font-display text-[clamp(30px,7vw,40px)] leading-[1.03] font-bold tracking-[-0.045em] md:text-[clamp(34px,3.8vw,46px)]">
+          {t('health.title')}
+        </h1>
+        <p class="max-w-[520px] text-[13px] leading-[1.7] text-muted md:text-sm">{t('health.subtitle')}</p>
+      </div>
+      {latest && (
+        <div class="panel">
+          <p class="mb-4 text-[11px] text-muted">
+            <time datetime={latest.date}>{cap(fLong.format(utc(latest.date)))}</time>
+          </p>
+          <Rings lang={lang} day={latest} large />
+        </div>
+      )}
     </section>
 
-    {!snap || !latest || !today ? (
+    {!snap || !latest ? (
       <p class="panel text-[13px] text-muted">{t('health.empty')}</p>
     ) : (
       <>
-        <!-- Último día -->
-        <section class="mb-14 md:mb-16">
-          <p class="mb-3 text-[11px] text-muted">{cap(fLong.format(utc(latest.date)))}</p>
-          <dl class="grid grid-cols-3 overflow-hidden rounded-xl border border-line bg-white font-display">
-            {today.map((s) => (
-              <div class="flex flex-col-reverse gap-1.5 border-r border-line-soft px-4 py-4 last:border-r-0 md:px-6 md:py-5">
-                <dt class="font-mono text-[10px] text-muted md:text-[11px]">{s.label}</dt>
-                <dd class="text-[clamp(26px,7vw,44px)] leading-none font-bold tracking-[-0.03em]">{s.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
         <!-- Recuperación -->
         <section class="mb-14 md:mb-16">
           <h2 class="section-title mb-5">{t('health.recovery')}</h2>
@@ -229,7 +238,7 @@ const today = latest && [
               <ul class="mt-4 mb-5 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11px] text-muted">
                 {recBands.map((b) => (
                   <li class="flex items-center gap-2">
-                    <i class:list={['size-2.5 rounded-[3px]', b.color]}></i>
+                    <i class="size-2.5 rounded-[3px]" style={`background:${b.color}`}></i>
                     <strong class="font-display text-[15px] text-ink">{b.n}</strong>
                     {b.label}
                   </li>
@@ -252,7 +261,7 @@ const today = latest && [
                         <div class="min-w-0 flex-1"></div>
                       ) : (
                         <div class="flex h-full min-w-0 flex-1 items-end hover:bg-ink/[0.06]" data-tip={`${fShort.format(utc(date))} · ${s}%`}>
-                          <i class:list={['block w-full rounded-t-[2px]', recColor(s)]} style={`height:${Math.max(s, 1)}%`}></i>
+                          <i class="block w-full rounded-t-[2px]" style={`height:${Math.max(s, 1)}%;background:${recoveryColor(s)}`}></i>
                         </div>
                       );
                     })}
@@ -335,7 +344,7 @@ const today = latest && [
                     {nights.map((n) => (
                       <div class:list={['relative h-full min-w-0 flex-1', n.bar && 'hover:bg-ink/[0.06]']} data-tip={n.bar ? n.tip : undefined}>
                         {n.bar && (
-                          <i class="absolute inset-x-0 mx-auto block max-w-3 rounded-[3px] bg-ink" style={`top:${n.bar.top}%;height:${n.bar.height}%`}></i>
+                          <i class="absolute inset-x-0 mx-auto block max-w-3 rounded-[3px]" style={`top:${n.bar.top}%;height:${n.bar.height}%;background:${whoop.sleep}`}></i>
                         )}
                       </div>
                     ))}
@@ -397,6 +406,7 @@ const today = latest && [
                   max={sleepAxis.max}
                   ticks={sleepAxis.ticks}
                   xLabels={weekLabels.filter((_, i) => i % 2 === 0)}
+                  color={whoop.sleep}
                   label={`${t('health.avgSleep')}, ${t('health.weekly')}.`}
                 />
               </div>

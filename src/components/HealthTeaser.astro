@@ -1,0 +1,39 @@
+---
+// Tarjeta de salud del hero: el último día en tres anillos, con enlace a la
+// página completa. Sin datos no se muestra.
+import Rings from './Rings.astro';
+import { getHealth } from '../lib/health';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const latest = getHealth()?.days.at(-1);
+const href = lang === 'en' ? '/health/' : '/es/salud/';
+
+const loc = lang === 'es' ? 'es-CR' : 'en-US';
+const fDay = new Intl.DateTimeFormat(loc, { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+---
+
+{latest && (
+  <a
+    href={href}
+    class="group mt-3 block w-full max-w-[440px] rounded-xl border border-line bg-white px-4 pt-3.5 pb-4 text-left transition hover:border-accent"
+  >
+    <div class="mb-4 flex items-baseline justify-between gap-3">
+      <span class="text-[11px] text-muted">
+        <time datetime={latest.date}>{cap(fDay.format(new Date(`${latest.date}T00:00:00Z`)))}</time>
+      </span>
+      <span class="text-[11px] font-semibold whitespace-nowrap text-ink group-hover:text-accent">
+        {t('health.seeAll')} <span aria-hidden="true">→</span>
+      </span>
+    </div>
+
+    <Rings lang={lang} day={latest} />
+  </a>
+)}

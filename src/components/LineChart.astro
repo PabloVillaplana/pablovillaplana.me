@@ -14,22 +14,29 @@ interface Props {
   /** Línea de referencia punteada (por ejemplo, el promedio). */
   reference?: { value: number; label: string };
   label: string;
+  /** Color de la línea; por defecto, tinta. */
+  color?: string;
 }
 
-const { values, tips, min, max, ticks, xLabels, reference, label } = Astro.props;
+const { values, tips, min, max, ticks, xLabels, reference, label, color = 'var(--color-ink)' } = Astro.props;
 const n = values.length;
 const x = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
 const y = (v: number) => (1 - (Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
 
+// Un tramo por cada racha de días con dato; el relleno baja hasta la base.
 let path = '';
-let pen = false;
+let area = '';
+let from: number | null = null;
 values.forEach((v, i) => {
-  if (v === null) {
-    pen = false;
-    return;
+  if (v !== null) {
+    path += `${from === null ? 'M' : 'L'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`;
+    area += `${from === null ? `M${x(i).toFixed(2)} 100L` : 'L'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`;
+    from ??= i;
   }
-  path += `${pen ? 'L' : 'M'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`;
-  pen = true;
+  if (from !== null && (v === null || i === values.length - 1)) {
+    area += `L${x(v === null ? i - 1 : i).toFixed(2)} 100Z`;
+    from = null;
+  }
 });
 
 const lastIndex = values.findLastIndex((v) => v !== null);
@@ -52,7 +59,8 @@ const band = n > 0 ? 100 / n : 100;
         <i class="absolute inset-x-0 border-t-[1.5px] border-dashed border-faint" style={`top:${y(reference.value)}%`}></i>
       )}
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-        <path d={path} fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        <path d={area} fill={color} fill-opacity="0.12" />
+        <path d={path} fill="none" stroke={color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
         {values.map((v, i) =>
           v === null ? null : (
             <rect class="hit" x={Math.max(0, x(i) - band / 2)} y="0" width={band} height="100" data-tip={tips[i]} />
@@ -61,8 +69,8 @@ const band = n > 0 ? 100 / n : 100;
       </svg>
       {last && (
         <i
-          class="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-white"
-          style={`left:${last.x}%;top:${last.y}%`}
+          class="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white"
+          style={`left:${last.x}%;top:${last.y}%;background:${color}`}
         ></i>
       )}
     </div>
