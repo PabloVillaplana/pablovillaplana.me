@@ -37,6 +37,24 @@ export async function getStampyStats(): Promise<StampyStats | null> {
   };
 }
 
+export interface CuadrillyStats {
+  businesses: number;
+  paying: number;
+  appointments: number;
+  mrr: number;
+}
+
+export async function getCuadrillyStats(): Promise<CuadrillyStats | null> {
+  const d = await getJson('https://cuadrilly.com/api/v1/stats');
+  if (typeof d?.businesses?.total !== 'number') return null;
+  return {
+    businesses: d.businesses.total,
+    paying: d.businesses.paying ?? 0,
+    appointments: d.usage?.appointments ?? 0,
+    mrr: d.revenue?.mrr ?? 0,
+  };
+}
+
 export interface XStats {
   followers: number;
   posts: number;

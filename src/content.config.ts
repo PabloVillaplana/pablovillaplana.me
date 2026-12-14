@@ -19,7 +19,7 @@ const projects = defineCollection({
     // Métricas escritas a mano. Publica el número real aunque sea 0.
     metrics: z.array(z.object({ value: z.string(), label: localized })).default([]),
     // Métricas en vivo desde una API propia (ver src/lib/live.ts).
-    live: z.enum(['stampy']).optional(),
+    live: z.enum(['stampy', 'cuadrilly']).optional(),
     order: z.number().default(0),
   }),
 });

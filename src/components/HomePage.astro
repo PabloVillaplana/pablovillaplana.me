@@ -4,7 +4,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SocialLinks from './SocialLinks.astro';
 import HeroPhysics from './HeroPhysics.astro';
 import { site } from '../data/site';
-import { getStampyStats, getXStats } from '../lib/live';
+import { getCuadrillyStats, getStampyStats, getXStats } from '../lib/live';
 import { useTranslations, type Lang } from '../i18n/ui';
 
 interface Props {
@@ -17,9 +17,10 @@ const t = useTranslations(lang);
 const home = lang === 'en' ? '/' : '/es/';
 const other = lang === 'en' ? { code: 'ES', href: '/es/' } : { code: 'EN', href: '/' };
 
-const [projects, stampy, x] = await Promise.all([
+const [projects, stampy, cuadrilly, x] = await Promise.all([
   getCollection('projects'),
   getStampyStats(),
+  getCuadrillyStats(),
   getXStats(site.xHandle),
 ]);
 const byOrder = (a: (typeof projects)[number], b: (typeof projects)[number]) =>
@@ -55,11 +56,19 @@ function metricsFor(p: (typeof projects)[number]) {
       { value: usd(stampy.mrr), label: t('metric.mrr') },
     ];
   }
+  if (p.data.live === 'cuadrilly' && cuadrilly) {
+    return [
+      { value: num.format(cuadrilly.businesses), label: t('metric.clients') },
+      { value: num.format(cuadrilly.appointments), label: t('metric.appointments') },
+      { value: num.format(cuadrilly.paying), label: t('metric.subscriptions') },
+      { value: usd(cuadrilly.mrr), label: t('metric.mrr') },
+    ];
+  }
   return p.data.metrics.map((m) => ({ value: m.value, label: m.label[lang] }));
 }
 
-// Por ahora StampyCards es el único producto que reporta ingresos.
-const totalMrr = stampy?.mrr ?? null;
+// Suma de los productos que reportan ingresos; null si ninguna API respondió.
+const totalMrr = stampy || cuadrilly ? (stampy?.mrr ?? 0) + (cuadrilly?.mrr ?? 0) : null;
 const goalPct = totalMrr === null ? 0 : Math.min(100, (totalMrr / site.mrrGoal) * 100);
 
 const rowCols = 'md:grid-cols-[minmax(0,1.55fr)_minmax(180px,0.78fr)_minmax(150px,0.55fr)]';

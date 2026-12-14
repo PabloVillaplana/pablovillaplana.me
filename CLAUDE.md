@@ -34,7 +34,7 @@ src/
 ├── content.config.ts      # Collection schema (glob loader)
 ├── data/site.ts           # Name, X handle, MRR goal
 ├── i18n/ui.ts             # All UI copy, in both languages
-├── lib/live.ts            # Build-time fetches: StampyCards API and X followers
+├── lib/live.ts            # Build-time fetches: StampyCards and Cuadrilly APIs, X followers
 └── styles/
     └── global.css         # Tailwind CSS theme tokens and shared classes
 ```
@@ -67,7 +67,7 @@ order: 1                      # Display order within its table (lower = first)
 ## Metrics
 
 - Publish only real numbers. Never invent or estimate a metric; leave it out and the row shows "Métricas por publicar".
-- StampyCards metrics and the X follower count are fetched at build time in `src/lib/live.ts`. If a fetch fails the page hides that number.
+- StampyCards and Cuadrilly metrics and the X follower count are fetched at build time in `src/lib/live.ts`. If a fetch fails the page hides that number.
 - The deploy workflow rebuilds daily (cron) so these numbers stay fresh.
 
 ## Design

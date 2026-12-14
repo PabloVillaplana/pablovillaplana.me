@@ -9,6 +9,7 @@ platform:
 status: shipped
 startedAt: 2026-06-09
 url: "https://cuadrilly.com"
+live: cuadrilly
 metrics:
   - value: "1"
     label: { es: "cliente", en: "client" }
