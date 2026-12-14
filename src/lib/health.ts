@@ -44,11 +44,16 @@ export function getHealth(): HealthSnapshot | null {
   if (cached !== undefined) return cached;
   cached = null;
   const file = resolve(process.cwd(), 'src/data/health.json');
-  if (existsSync(file)) {
+  if (!existsSync(file)) {
+    console.warn(`[health] No existe ${file}; la página de salud sale sin datos.`);
+  } else {
     try {
       const d = JSON.parse(readFileSync(file, 'utf8'));
       if (Array.isArray(d?.days) && d.days.length > 0) {
         cached = { updatedAt: d.updatedAt, days: d.days, workouts: d.workouts ?? [] };
+        console.log(`[health] Resumen con ${d.days.length} días.`);
+      } else {
+        console.warn(`[health] ${file} no tiene días.`);
       }
     } catch (e) {
       console.warn('[health] src/data/health.json no se pudo leer:', e);
