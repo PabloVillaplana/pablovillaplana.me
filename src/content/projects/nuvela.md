@@ -8,6 +8,7 @@ platform:
   en: "iOS app"
 status: shipped
 startedAt: 2026-11-03
+url: "https://apps.apple.com/app/nuvelaapp/id6830754530"
 logo: "/images/logos/nuvela.png"
 order: 3
 ---
