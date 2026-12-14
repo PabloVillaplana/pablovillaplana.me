@@ -31,7 +31,7 @@ export const ui = {
     'about.kicker': 'SOBRE MÍ',
     'about.title': 'Construyo en público, con los números a la vista.',
     'about.p1':
-      'Soy Pablo Villaplana, desarrollador de software. Construyo productos propios: SaaS para negocios pequeños y apps para iOS.',
+      'Soy Pablo Villaplana, desarrollador de software. Construyo productos propios: SaaS para negocios pequeños y apps para iOS. También tengo Mucamas Costa Rica, una empresa de limpieza que todavía no me paga nada, pero pronto.',
     'about.p2':
       'Publico las métricas reales de cada producto, sean grandes, pequeñas o todavía cero. Prefiero mostrar el camino completo, con lo que funciona y lo que no, antes que solo los resultados.',
     'about.statBuilding': 'en construcción',
@@ -144,7 +144,7 @@ export const ui = {
     'about.kicker': 'ABOUT ME',
     'about.title': 'I build in public, with the numbers on the table.',
     'about.p1':
-      "I'm Pablo Villaplana, a software developer. I build my own products: SaaS for small businesses and iOS apps.",
+      "I'm Pablo Villaplana, a software developer. I build my own products: SaaS for small businesses and iOS apps. I also own Mucamas Costa Rica, a cleaning company that doesn't pay me anything yet, but soon will.",
     'about.p2':
       "I publish each product's real metrics, whether they are big, small or still zero. I would rather show the whole path, with what works and what doesn't, than only the results.",
     'about.statBuilding': 'in progress',

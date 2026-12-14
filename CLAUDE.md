@@ -66,7 +66,7 @@ platform:
   es: "App iOS"
   en: "iOS app"
 status: building              # building | shipped
-startedAt: 2026-11-06         # First commit; drives the live counter
+startedAt: 2026-11-06         # First commit; drives the live counter (optional for "shipped")
 progress: 40                  # Optional, 0-100, shown for "building"
 url: "https://project.com"    # Optional
 logo: "/images/logos/x.svg"   # Optional, square, under public/; replaces the row number
