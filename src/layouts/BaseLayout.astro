@@ -7,12 +7,14 @@ interface Props {
   lang: Lang;
   title: string;
   description: string;
+  /** Ruta de esta página en cada idioma; por defecto, el inicio. */
+  paths?: { en: string; es: string };
 }
 
-const { lang, title, description } = Astro.props;
+const { lang, title, description, paths = { en: '/', es: '/es/' } } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
-const enUrl = new URL('/', Astro.site);
-const esUrl = new URL('/es/', Astro.site);
+const enUrl = new URL(paths.en, Astro.site);
+const esUrl = new URL(paths.es, Astro.site);
 const image = new URL('/images/foto-perfil.jpeg', Astro.site);
 ---
 

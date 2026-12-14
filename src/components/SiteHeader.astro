@@ -1,0 +1,54 @@
+---
+import { site } from '../data/site';
+import { getHealth } from '../lib/health';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  /** Esta misma página en el otro idioma. */
+  otherHref: string;
+  current?: 'home' | 'health';
+}
+
+const { lang, otherHref, current = 'home' } = Astro.props;
+const t = useTranslations(lang);
+const home = lang === 'en' ? '/' : '/es/';
+const health = lang === 'en' ? '/health/' : '/es/salud/';
+const otherCode = lang === 'en' ? 'ES' : 'EN';
+// En el inicio los enlaces son anclas; desde otra página vuelven al inicio.
+const anchor = (id: string) => (current === 'home' ? `#${id}` : `${home}#${id}`);
+// El enlace a salud solo aparece cuando hay datos que mostrar.
+const showHealth = current === 'health' || getHealth() !== null;
+---
+
+<header class="flex min-h-[66px] items-center justify-between border-b border-line md:min-h-[78px]">
+  <a href={home} class="flex items-center gap-2.5 text-[15px] font-semibold hover:opacity-70">
+    <img src="/images/avatar.png" alt="" width="28" height="28" class="size-7 rounded-full" />
+    <span class="max-[400px]:hidden">{site.domain}</span>
+  </a>
+  <nav class="flex items-center gap-3 text-[13px] text-muted">
+    <a href={anchor('proyectos')} class="hover:text-accent">{t('nav.projects')}</a>
+    {showHealth && (
+      <>
+        <span aria-hidden="true">·</span>
+        <a
+          href={health}
+          aria-current={current === 'health' ? 'page' : undefined}
+          class:list={['hover:text-accent', current === 'health' && 'font-semibold text-ink']}
+        >
+          {t('nav.health')}
+        </a>
+      </>
+    )}
+    <span aria-hidden="true" class="max-sm:hidden">·</span>
+    <a href={anchor('sobre-mi')} class="hover:text-accent max-sm:hidden">{t('nav.about')}</a>
+    <a
+      href={otherHref}
+      hreflang={otherCode.toLowerCase()}
+      lang={otherCode.toLowerCase()}
+      class="ml-1 rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent hover:text-accent"
+    >
+      {otherCode}
+    </a>
+  </nav>
+</header>

@@ -1,0 +1,563 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import LineChart from './LineChart.astro';
+import SiteHeader from './SiteHeader.astro';
+import SocialLinks from './SocialLinks.astro';
+import { site } from '../data/site';
+import { avg, avgClock, getHealth, rolling, type HealthDay } from '../lib/health';
+import { sportName, useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const paths = { en: '/health/', es: '/es/salud/' };
+const snap = getHealth();
+
+const loc = lang === 'es' ? 'es-CR' : 'en-US';
+const DAY = 86_400_000;
+const utc = (d: string) => new Date(`${d}T00:00:00Z`);
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(loc, { ...o, timeZone: 'UTC' });
+const fLong = fmt({ weekday: 'long', month: 'short', day: 'numeric' });
+const fShort = fmt({ month: 'short', day: 'numeric' });
+const fMonth = fmt({ month: 'short' });
+const fFull = fmt({ month: 'short', day: 'numeric', year: 'numeric' });
+const fClock = fmt({ hour: 'numeric', minute: '2-digit' });
+const num = new Intl.NumberFormat(loc, { maximumFractionDigits: 1 });
+const int = new Intl.NumberFormat(loc, { maximumFractionDigits: 0 });
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const dur = (min: number) => {
+  const m = Math.round(min);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+};
+const clock = (m: number) => fClock.format(new Date(m * 60_000));
+const dash = (v: number | null, suffix = '') => (v === null ? '—' : `${num.format(v)}${suffix}`);
+
+const days = snap?.days ?? [];
+const workouts = snap?.workouts ?? [];
+const byDate = new Map(days.map((d) => [d.date, d]));
+const latest = days.at(-1);
+const end = latest ? utc(latest.date) : new Date();
+
+/** Los últimos n días de calendario; los que WHOOP no registró van en null. */
+const lastDays = (n: number): { date: string; day: HealthDay | null }[] =>
+  Array.from({ length: n }, (_, i) => {
+    const date = iso(new Date(end.getTime() - (n - 1 - i) * DAY));
+    return { date, day: byDate.get(date) ?? null };
+  });
+
+/** Una etiqueta de mes en la posición (0–100) de cada día 1. */
+const monthLabels = (dates: string[]) =>
+  dates
+    .map((d, i) => ({ d, pos: (i / Math.max(1, dates.length - 1)) * 100 }))
+    .filter((x) => x.d.endsWith('-01') && x.pos < 96)
+    .map((x) => ({ pos: x.pos, label: cap(fMonth.format(utc(x.d))) }));
+
+/** Rango del eje Y redondeado a `step`, con tres marcas. */
+function axis(values: (number | null)[], step: number, label: (n: number) => string) {
+  const v = values.filter((n): n is number => n !== null);
+  let min = Math.floor(Math.min(...v) / step) * step;
+  let max = Math.ceil(Math.max(...v) / step) * step;
+  if ((max - min) / step % 2 === 1) max += step;
+  if (max === min) (min -= step), (max += step);
+  return { min, max, ticks: [min, (min + max) / 2, max].map((value) => ({ value, label: label(value) })) };
+}
+
+// ── Recuperación (6 meses) ───────────────────────────────────────────────
+const m6 = lastDays(182);
+const m6Dates = m6.map((d) => d.date);
+const recScores = m6.map((d) => d.day?.recovery ?? null);
+const recCount = (lo: number, hi: number) => recScores.filter((s) => s !== null && s >= lo && s <= hi).length;
+const recBands = [
+  { n: recCount(67, 100), label: t('health.recHigh'), color: 'bg-ink' },
+  { n: recCount(34, 66), label: t('health.recMid'), color: 'bg-[#a9a59c]' },
+  { n: recCount(0, 33), label: t('health.recLow'), color: 'bg-accent' },
+];
+const recColor = (s: number) => (s >= 67 ? recBands[0] : s >= 34 ? recBands[1] : recBands[2]).color;
+
+function trend(key: 'hrv' | 'rhr', unit: string, step: number) {
+  const raw = m6.map((d) => d.day?.[key] ?? null);
+  const smooth = rolling(raw, 7).map((v, i) => (raw[i] === null || v === null ? null : Math.round(v)));
+  const mean = avg(raw);
+  return {
+    has: smooth.some((v) => v !== null),
+    values: smooth,
+    tips: m6.map((d, i) => `${fShort.format(utc(d.date))} · ${smooth[i]} ${unit}`),
+    month: avg(raw.slice(-30)),
+    reference: mean === null ? undefined : { value: mean, label: `${t('health.avg6m')}: ${int.format(mean)} ${unit}` },
+    ...axis(smooth, step, (n) => int.format(n)),
+  };
+}
+const hrv = trend('hrv', 'ms', 10);
+const rhr = trend('rhr', 'bpm', 5);
+
+// ── Sueño ────────────────────────────────────────────────────────────────
+const m1 = lastDays(30);
+const nightAvg = avg(m1.map((d) => d.day?.asleepMin ?? null));
+// Eje de las 6 p. m. a las 12 m. del día siguiente: 18 horas.
+const CLOCK_START = 18 * 60;
+const CLOCK_SPAN = 18 * 60;
+const clockPos = (m: number) => (((m - CLOCK_START + 1440) % 1440) / CLOCK_SPAN) * 100;
+const nights = m1.map(({ date, day }) => {
+  if (!day || day.bed === null || day.wake === null) return { date, bar: null };
+  const top = clockPos(day.bed);
+  const bottom = Math.min(100, clockPos(day.wake));
+  if (top >= bottom) return { date, bar: null };
+  return {
+    date,
+    bar: { top, height: bottom - top },
+    tip: `${fShort.format(utc(date))} · ${clock(day.bed)} – ${clock(day.wake)}`,
+  };
+});
+const fHour = fmt({ hour: 'numeric' });
+const clockTicks = [18, 0, 6, 12].map((h) => ({
+  pos: clockPos(h * 60 || 1440),
+  label: fHour.format(new Date(h * 3_600_000)),
+}));
+const avgBed = avgClock(m1.map((d) => d.day?.bed ?? null));
+const avgWake = avgClock(m1.map((d) => d.day?.wake ?? null));
+
+const stageDefs = [
+  { key: 'deepMin', label: t('health.deep'), color: '#7a2608', ink: '#fff' },
+  { key: 'remMin', label: t('health.rem'), color: '#e8501a', ink: '#fff' },
+  { key: 'lightMin', label: t('health.light'), color: '#f0946a', ink: '#161513' },
+  { key: 'awakeMin', label: t('health.awakeStage'), color: '#cfcbc1', ink: '#161513' },
+] as const;
+const stageMins = stageDefs.map((s) => avg(m1.map((d) => d.day?.[s.key] ?? null)) ?? 0);
+const stageTotal = stageMins.reduce((a, b) => a + b, 0);
+const stages = stageDefs.map((s, i) => ({
+  ...s,
+  min: stageMins[i],
+  share: stageTotal ? Math.round((stageMins[i] / stageTotal) * 100) : 0,
+}));
+
+// Promedio semanal de 12 meses: 52 semanas que terminan en el último día.
+const y1 = lastDays(364);
+const weeks = Array.from({ length: 52 }, (_, w) => {
+  const slice = y1.slice(w * 7, w * 7 + 7);
+  const mean = avg(slice.map((d) => d.day?.asleepMin ?? null));
+  return { date: slice[0].date, hours: mean === null ? null : mean / 60, min: mean };
+});
+const weekHours = weeks.map((w) => w.hours);
+const sleepAxis = axis(weekHours, 1, (n) => `${n}h`);
+const sleepYear = avg(y1.map((d) => d.day?.asleepMin ?? null));
+const weekLabels = weeks
+  .map((w, i) => ({ w, i, pos: (i / 51) * 100 }))
+  .filter(({ w, i, pos }) => i > 0 && pos < 96 && w.date.slice(5, 7) !== weeks[i - 1].date.slice(5, 7))
+  .map(({ w, pos }) => ({ pos, label: cap(fMonth.format(utc(w.date))) }));
+
+// ── Entrenamiento (12 meses) ─────────────────────────────────────────────
+const totalHours = workouts.reduce((a, w) => a + w.min, 0) / 60;
+
+// Calendario: columnas de semanas (lunes arriba) que terminan en el último día.
+const weekday = (end.getUTCDay() + 6) % 7;
+const cells = lastDays(52 * 7 + weekday + 1);
+const heat = ['#ebe8e1', '#f0946a', '#e8501a', '#c23f10', '#7a2608'];
+const heatLevel = (s: number) => (s < 6 ? 0 : s < 10 ? 1 : s < 14 ? 2 : s < 18 ? 3 : 4);
+const heatMonths = Array.from({ length: Math.ceil(cells.length / 7) }, (_, c) => {
+  const d = cells[c * 7].date;
+  const prev = c > 0 ? cells[(c - 1) * 7].date : null;
+  return prev && d.slice(5, 7) !== prev.slice(5, 7) ? cap(fMonth.format(utc(d))) : '';
+});
+const rowNames = [0, 2, 4].map((i) => fmt({ weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 1 + i))));
+
+const sportMap = new Map<string, { sport: string; sessions: number; km: number; min: number }>();
+for (const w of workouts) {
+  const s = sportMap.get(w.sport) ?? { sport: w.sport, sessions: 0, km: 0, min: 0 };
+  s.sessions += 1;
+  s.km += w.km ?? 0;
+  s.min += w.min;
+  sportMap.set(w.sport, s);
+}
+const sports = [...sportMap.values()].sort((a, b) => b.min - a.min);
+const sportCols = 'grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]';
+
+const recentFrom = iso(new Date(end.getTime() - 6 * DAY));
+const recentDays = new Map<string, typeof workouts>();
+for (const w of [...workouts].reverse()) {
+  const d = w.start.slice(0, 10);
+  if (d < recentFrom) break;
+  recentDays.set(d, [...(recentDays.get(d) ?? []), w]);
+}
+
+const today = latest && [
+  { label: t('health.sleep'), value: dash(latest.sleepPerf, '%') },
+  { label: t('health.recovery'), value: dash(latest.recovery, '%') },
+  { label: t('health.strain'), value: dash(latest.strain) },
+];
+---
+
+<BaseLayout lang={lang} title={t('health.meta.title')} description={t('health.meta.description')} paths={paths}>
+  <SiteHeader lang={lang} otherHref={lang === 'en' ? paths.es : paths.en} current="health" />
+
+  <main class="pb-16 md:pb-20">
+    <section class="pt-12 pb-10 md:pt-16 md:pb-12">
+      <span class="kicker">{t('health.kicker')}</span>
+      <h1 class="mb-4 max-w-[720px] font-display text-[clamp(30px,7vw,40px)] leading-[1.03] font-bold tracking-[-0.045em] md:text-[clamp(36px,4vw,52px)]">
+        {t('health.title')}
+      </h1>
+      <p class="max-w-[620px] text-[13px] leading-[1.7] text-muted md:text-sm">{t('health.subtitle')}</p>
+    </section>
+
+    {!snap || !latest || !today ? (
+      <p class="panel text-[13px] text-muted">{t('health.empty')}</p>
+    ) : (
+      <>
+        <!-- Último día -->
+        <section class="mb-14 md:mb-16">
+          <p class="mb-3 text-[11px] text-muted">{cap(fLong.format(utc(latest.date)))}</p>
+          <dl class="grid grid-cols-3 overflow-hidden rounded-xl border border-line bg-white font-display">
+            {today.map((s) => (
+              <div class="flex flex-col-reverse gap-1.5 border-r border-line-soft px-4 py-4 last:border-r-0 md:px-6 md:py-5">
+                <dt class="font-mono text-[10px] text-muted md:text-[11px]">{s.label}</dt>
+                <dd class="text-[clamp(26px,7vw,44px)] leading-none font-bold tracking-[-0.03em]">{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <!-- Recuperación -->
+        <section class="mb-14 md:mb-16">
+          <h2 class="section-title mb-5">{t('health.recovery')}</h2>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="panel md:col-span-2">
+              <h3 class="panel-title">{t('health.recDaily')}</h3>
+              <p class="panel-sub">{t('health.in6')}</p>
+              <ul class="mt-4 mb-5 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[11px] text-muted">
+                {recBands.map((b) => (
+                  <li class="flex items-center gap-2">
+                    <i class:list={['size-2.5 rounded-[3px]', b.color]}></i>
+                    <strong class="font-display text-[15px] text-ink">{b.n}</strong>
+                    {b.label}
+                  </li>
+                ))}
+              </ul>
+              <figure class="m-0 grid grid-cols-[34px_minmax(0,1fr)] gap-x-2" role="img" aria-label={`${t('health.recDaily')}. ${recBands.map((b) => `${b.n} ${b.label}`).join(', ')}.`}>
+                <div class="relative h-[150px] font-mono text-[10px] text-faint tabular-nums">
+                  {[0, 33, 67, 100].map((v) => (
+                    <span class="absolute right-0 -translate-y-1/2" style={`top:${100 - v}%`}>{v}%</span>
+                  ))}
+                </div>
+                <div class="relative h-[150px]">
+                  {[0, 33, 67, 100].map((v) => (
+                    <i class="absolute inset-x-0 border-t border-line-soft" style={`top:${100 - v}%`}></i>
+                  ))}
+                  <div class="absolute inset-0 flex items-end gap-px">
+                    {m6.map(({ date, day }) => {
+                      const s = day?.recovery ?? null;
+                      return s === null ? (
+                        <div class="min-w-0 flex-1"></div>
+                      ) : (
+                        <div class="flex h-full min-w-0 flex-1 items-end hover:bg-ink/[0.06]" data-tip={`${fShort.format(utc(date))} · ${s}%`}>
+                          <i class:list={['block w-full rounded-t-[2px]', recColor(s)]} style={`height:${Math.max(s, 1)}%`}></i>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div></div>
+                <div class="relative mt-2 h-4 font-mono text-[10px] text-faint">
+                  {monthLabels(m6Dates).map((l) => (
+                    <span class="absolute whitespace-nowrap" style={`left:${l.pos}%`}>{l.label}</span>
+                  ))}
+                </div>
+              </figure>
+            </div>
+
+            {[
+              { d: hrv, title: t('health.hrv'), unit: 'ms' },
+              { d: rhr, title: t('health.rhr'), unit: 'bpm' },
+            ].map(({ d, title, unit }) => d.has && (
+              <div class="panel">
+                <div class="mb-5 flex items-start justify-between gap-4">
+                  <div>
+                    <h3 class="panel-title">{title}</h3>
+                    <p class="panel-sub">{t('health.avg7')}</p>
+                  </div>
+                  {d.month !== null && (
+                    <p class="shrink-0 text-right font-display leading-none">
+                      <strong class="text-[26px] tracking-[-0.03em]">{int.format(d.month)}</strong>
+                      <span class="text-sm text-muted"> {unit}</span>
+                      <span class="mt-1.5 block font-mono text-[10px] whitespace-nowrap text-faint">{t('health.avg30')}</span>
+                    </p>
+                  )}
+                </div>
+                <LineChart
+                  values={d.values}
+                  tips={d.tips}
+                  min={d.min}
+                  max={d.max}
+                  ticks={d.ticks}
+                  xLabels={monthLabels(m6Dates)}
+                  reference={d.reference}
+                  label={`${title}, ${t('health.avg7')}. ${d.reference?.label ?? ''}`}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <!-- Sueño -->
+        <section class="mb-14 md:mb-16">
+          <h2 class="section-title">{t('health.sleep')}</h2>
+          <p class="mt-2 mb-5 text-[13px] text-muted">
+            {nightAvg !== null && <><strong class="font-display text-[15px] text-ink">{dur(nightAvg)}</strong> {t('health.perNight')}</>}
+          </p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <div class="panel flex flex-col">
+              <h3 class="panel-title">{t('health.bedWake')}</h3>
+              <p class="panel-sub">{t('health.last30')}</p>
+              <dl class="mt-4 mb-5 flex gap-8 font-display">
+                {[
+                  { label: t('health.asleep'), value: avgBed },
+                  { label: t('health.awake'), value: avgWake },
+                ].map((c) => c.value !== null && (
+                  <div class="flex flex-col-reverse gap-1">
+                    <dt class="font-mono text-[10px] text-faint">{c.label}</dt>
+                    <dd class="text-xl leading-none font-bold tracking-[-0.02em]">{clock(c.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <figure class="m-0 grid grow grid-cols-[44px_minmax(0,1fr)] grid-rows-[minmax(170px,1fr)_auto] gap-x-2" role="img" aria-label={`${t('health.bedWake')}. ${t('health.asleep')}: ${avgBed === null ? '—' : clock(avgBed)}. ${t('health.awake')}: ${avgWake === null ? '—' : clock(avgWake)}.`}>
+                <div class="relative font-mono text-[10px] text-faint tabular-nums">
+                  {clockTicks.map((k) => (
+                    <span class="absolute right-0 -translate-y-1/2 whitespace-nowrap" style={`top:${k.pos}%`}>{k.label}</span>
+                  ))}
+                </div>
+                <div class="relative">
+                  {clockTicks.map((k) => (
+                    <i class="absolute inset-x-0 border-t border-line-soft" style={`top:${k.pos}%`}></i>
+                  ))}
+                  <div class="absolute inset-0 flex gap-[2px]">
+                    {nights.map((n) => (
+                      <div class:list={['relative h-full min-w-0 flex-1', n.bar && 'hover:bg-ink/[0.06]']} data-tip={n.bar ? n.tip : undefined}>
+                        {n.bar && (
+                          <i class="absolute inset-x-0 mx-auto block max-w-3 rounded-[3px] bg-ink" style={`top:${n.bar.top}%;height:${n.bar.height}%`}></i>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div></div>
+                <div class="mt-2 flex justify-between font-mono text-[10px] text-faint">
+                  <span>{fShort.format(utc(m1[0].date))}</span>
+                  <span>{fShort.format(utc(m1[29].date))}</span>
+                </div>
+              </figure>
+            </div>
+
+            <div class="flex flex-col gap-4">
+              {stageTotal > 0 && (
+                <div class="panel">
+                  <h3 class="panel-title">{t('health.stages')}</h3>
+                  <p class="panel-sub">{t('health.stagesSub')}</p>
+                  <div class="mt-4 flex h-7 gap-[2px]" role="img" aria-label={stages.map((s) => `${s.label}: ${dur(s.min)} (${s.share}%)`).join(', ')}>
+                    {stages.map((s) => s.min > 0 && (
+                      <div
+                        class="flex min-w-0 items-center rounded-[4px] pl-1.5 font-display text-[11px] font-semibold"
+                        style={`flex:${s.min} 0 0;background:${s.color};color:${s.ink}`}
+                        data-tip={`${s.label} · ${dur(s.min)} (${s.share}%)`}
+                      >
+                        {s.share >= 12 && `${s.share}%`}
+                      </div>
+                    ))}
+                  </div>
+                  <ul class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 font-mono text-[11px] text-muted">
+                    {stages.map((s) => (
+                      <li class="flex items-center gap-2">
+                        <i class="size-2.5 shrink-0 rounded-[3px]" style={`background:${s.color}`}></i>
+                        {s.label}
+                        <strong class="ml-auto font-display text-[13px] text-ink">{dur(s.min)}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div class="panel grow">
+                <div class="mb-5 flex items-start justify-between gap-4">
+                  <div>
+                    <h3 class="panel-title">{t('health.avgSleep')}</h3>
+                    <p class="panel-sub">{t('health.weekly')}</p>
+                  </div>
+                  {sleepYear !== null && (
+                    <p class="text-right font-display leading-none">
+                      <strong class="text-[26px] tracking-[-0.03em]">{dur(sleepYear)}</strong>
+                      <span class="mt-1.5 block font-mono text-[10px] text-faint">{t('health.avg12')}</span>
+                    </p>
+                  )}
+                </div>
+                <LineChart
+                  values={weekHours}
+                  tips={weeks.map((w) => `${t('health.weekOf')} ${fShort.format(utc(w.date))} · ${w.min === null ? '' : dur(w.min)}`)}
+                  min={sleepAxis.min}
+                  max={sleepAxis.max}
+                  ticks={sleepAxis.ticks}
+                  xLabels={weekLabels.filter((_, i) => i % 2 === 0)}
+                  label={`${t('health.avgSleep')}, ${t('health.weekly')}.`}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Entrenamiento -->
+        <section>
+          <h2 class="section-title">{t('health.training')}</h2>
+          <p class="mt-2 mb-5 text-[13px] text-muted">
+            <strong class="font-display text-[15px] text-ink">{int.format(workouts.length)}</strong> {t('health.workouts')},{' '}
+            <strong class="font-display text-[15px] text-ink">{int.format(totalHours)}</strong> {t('health.hours')} {t('health.in12')}
+          </p>
+
+          <div class="panel mb-4">
+            <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 class="panel-title">{t('health.everyDay')}</h3>
+                <p class="panel-sub">{t('health.everyDaySub')}</p>
+              </div>
+              <p class="flex items-center gap-1.5 font-mono text-[10px] text-faint">
+                {t('health.rest')}
+                {heat.map((c) => <i class="size-[11px] rounded-[3px]" style={`background:${c}`}></i>)}
+                {t('health.allOut')}
+              </p>
+            </div>
+            <div class="overflow-x-auto pb-1" data-scroll-end>
+              <div class="grid w-max grid-cols-[auto_1fr] gap-x-2 gap-y-1.5 font-mono text-[10px] text-faint">
+                <div></div>
+                <div class="grid grid-flow-col auto-cols-[11px] gap-[3px]">
+                  {heatMonths.map((m) => <span class="h-3 overflow-visible whitespace-nowrap">{m}</span>)}
+                </div>
+                <div class="grid grid-rows-7 gap-[3px] leading-[11px]">
+                  {[0, 1, 2, 3, 4, 5, 6].map((r) => <span class="h-[11px]">{r % 2 === 0 ? rowNames[r / 2] : ''}</span>)}
+                </div>
+                <div class="grid grid-flow-col grid-rows-7 auto-cols-[11px] gap-[3px]" role="img" aria-label={`${t('health.everyDay')}. ${t('health.everyDaySub')}.`}>
+                  {cells.map(({ date, day }) => {
+                    const s = day?.strain ?? null;
+                    return (
+                      <i
+                        class:list={['size-[11px] rounded-[3px] hover:ring-1 hover:ring-ink', s === null && 'border border-line-soft']}
+                        style={s === null ? undefined : `background:${heat[heatLevel(s)]}`}
+                        data-tip={`${fShort.format(utc(date))} · ${s === null ? t('health.noData') : `${t('health.strain')} ${num.format(s)}`}`}
+                      ></i>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid items-start gap-4 md:grid-cols-2">
+            {sports.length > 0 && (
+              <div class="table-card">
+                <h3 class="panel-title px-4 pt-4 pb-3 md:px-5">{t('health.bySport')}</h3>
+                <div class:list={['grid items-center gap-3 border-y border-line-soft bg-head px-4 py-2.5 text-[10px] font-semibold tracking-[0.06em] text-muted uppercase md:px-5', sportCols]}>
+                  <span>{t('health.colSport')}</span>
+                  <span class="text-right">{t('health.colSessions')}</span>
+                  <span class="text-right">{t('health.colDistance')}</span>
+                  <span class="text-right">{t('health.colTime')}</span>
+                </div>
+                {[sports.slice(0, 5), sports.slice(5)].map((group, g) => {
+                  const rows = group.map((s) => (
+                    <div class:list={['grid items-center gap-3 border-b border-line-soft px-4 py-3 text-[13px] tabular-nums last:border-b-0 md:px-5', sportCols]}>
+                      <strong class="truncate">{sportName(s.sport, lang)}</strong>
+                      <span class="text-right">{int.format(s.sessions)}</span>
+                      <span class="text-right text-muted">{s.km >= 1 ? `${int.format(s.km)} km` : '—'}</span>
+                      <span class="text-right">{int.format(s.min / 60)} h</span>
+                    </div>
+                  ));
+                  if (g === 0) return rows;
+                  return group.length > 0 && (
+                    <details class="group border-t border-line-soft">
+                      <summary class="cursor-pointer list-none px-4 py-3 font-mono text-[11px] font-semibold text-accent hover:bg-paper md:px-5 [&::-webkit-details-marker]:hidden">
+                        <span class="group-open:hidden">{t('health.showAll')} ({sports.length}) ↓</span>
+                        <span class="hidden group-open:inline">{t('health.showFewer')} ↑</span>
+                      </summary>
+                      <div class="border-t border-line-soft">{rows}</div>
+                    </details>
+                  );
+                })}
+              </div>
+            )}
+
+            <div class="table-card">
+              <h3 class="panel-title px-4 pt-4 pb-3 md:px-5">{t('health.recent')}</h3>
+              {recentDays.size === 0 ? (
+                <p class="border-t border-line-soft px-4 py-3 font-mono text-[11px] text-faint md:px-5">{t('health.noRecent')}</p>
+              ) : (
+                [...recentDays].map(([date, list]) => (
+                  <div class="border-t border-line-soft">
+                    <p class="bg-head px-4 py-2 text-[10px] font-semibold tracking-[0.06em] text-muted uppercase md:px-5">
+                      {fLong.format(utc(date))}
+                    </p>
+                    {list.map((w) => (
+                      <div class="flex items-baseline justify-between gap-3 border-t border-line-soft px-4 py-3 md:px-5">
+                        <div class="min-w-0">
+                          <strong class="block truncate text-[13px]">{sportName(w.sport, lang)}</strong>
+                          <span class="font-mono text-[10px] text-faint">
+                            {[dur(w.min), w.km ? `${num.format(w.km)} km` : null, w.hr ? `${w.hr} bpm` : null].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                        {w.strain !== null && (
+                          <span class="shrink-0 text-right text-[15px] font-bold tabular-nums">
+                            {num.format(w.strain)}
+                            <span class="block font-mono text-[9px] font-normal text-faint lowercase">{t('health.strain')}</span>
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+      </>
+    )}
+  </main>
+
+  <footer class="flex min-h-[95px] flex-col items-start justify-center gap-4 border-t border-line py-6 text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
+    <p>
+      © {new Date().getUTCFullYear()} {site.name}
+      {snap && (
+        <>
+          {' '}· {t('health.source')}{' '}
+          <time datetime={snap.updatedAt}>{fFull.format(new Date(snap.updatedAt))}</time>
+        </>
+      )}
+    </p>
+    <SocialLinks />
+  </footer>
+
+  <div class="chart-tip" id="chart-tip" role="status"></div>
+</BaseLayout>
+
+<script>
+  // Tooltip compartido: cualquier elemento con data-tip lo muestra al pasar o tocar.
+  const tip = document.getElementById('chart-tip')!;
+
+  function show(e: PointerEvent) {
+    const el = (e.target as Element).closest<HTMLElement>('[data-tip]');
+    if (!el) return hide();
+    tip.textContent = el.dataset.tip!;
+    tip.style.display = 'block';
+    const { width, height } = tip.getBoundingClientRect();
+    const x = Math.min(Math.max(8, e.clientX - width / 2), window.innerWidth - width - 8);
+    const y = e.clientY - height - 14;
+    tip.style.transform = `translate(${x}px, ${y < 8 ? e.clientY + 18 : y}px)`;
+  }
+
+  function hide() {
+    tip.style.display = 'none';
+  }
+
+  // En móvil el calendario no cabe: se abre mostrando los días más recientes.
+  for (const el of document.querySelectorAll('[data-scroll-end]')) el.scrollLeft = el.scrollWidth;
+
+  document.addEventListener('pointermove', show);
+  document.addEventListener('pointerdown', show);
+  document.addEventListener('pointerleave', hide);
+  window.addEventListener('scroll', hide, { passive: true });
+</script>

@@ -1,0 +1,85 @@
+---
+// Línea de una sola serie. El SVG se estira al ancho disponible; los textos de
+// los ejes y el punto final son HTML, para que no se deformen ni se encojan.
+interface Props {
+  /** Un valor por posición; null deja un hueco en la línea. */
+  values: (number | null)[];
+  /** Texto del tooltip de cada posición. */
+  tips: string[];
+  min: number;
+  max: number;
+  ticks: { value: number; label: string }[];
+  /** Etiquetas del eje X, con su posición de 0 a 100. */
+  xLabels: { pos: number; label: string }[];
+  /** Línea de referencia punteada (por ejemplo, el promedio). */
+  reference?: { value: number; label: string };
+  label: string;
+}
+
+const { values, tips, min, max, ticks, xLabels, reference, label } = Astro.props;
+const n = values.length;
+const x = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+const y = (v: number) => (1 - (Math.min(max, Math.max(min, v)) - min) / (max - min)) * 100;
+
+let path = '';
+let pen = false;
+values.forEach((v, i) => {
+  if (v === null) {
+    pen = false;
+    return;
+  }
+  path += `${pen ? 'L' : 'M'}${x(i).toFixed(2)} ${y(v).toFixed(2)}`;
+  pen = true;
+});
+
+const lastIndex = values.findLastIndex((v) => v !== null);
+const last = lastIndex >= 0 ? { x: x(lastIndex), y: y(values[lastIndex]!) } : null;
+const band = n > 0 ? 100 / n : 100;
+---
+
+<figure class="m-0" role="img" aria-label={label}>
+  <div class="grid grid-cols-[34px_minmax(0,1fr)] gap-x-2">
+    <div class="relative h-[150px] font-mono text-[10px] text-faint tabular-nums">
+      {ticks.map((t) => (
+        <span class="absolute right-0 -translate-y-1/2" style={`top:${y(t.value)}%`}>{t.label}</span>
+      ))}
+    </div>
+    <div class="relative h-[150px]">
+      {ticks.map((t) => (
+        <i class="absolute inset-x-0 border-t border-line-soft" style={`top:${y(t.value)}%`}></i>
+      ))}
+      {reference && (
+        <i class="absolute inset-x-0 border-t-[1.5px] border-dashed border-faint" style={`top:${y(reference.value)}%`}></i>
+      )}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full overflow-visible" aria-hidden="true">
+        <path d={path} fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+        {values.map((v, i) =>
+          v === null ? null : (
+            <rect class="hit" x={Math.max(0, x(i) - band / 2)} y="0" width={band} height="100" data-tip={tips[i]} />
+          ),
+        )}
+      </svg>
+      {last && (
+        <i
+          class="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-white"
+          style={`left:${last.x}%;top:${last.y}%`}
+        ></i>
+      )}
+    </div>
+    <div></div>
+    <div class="relative mt-2 h-4 font-mono text-[10px] text-faint">
+      {xLabels.map((l) => (
+        <span class="absolute whitespace-nowrap" style={`left:${l.pos}%`}>{l.label}</span>
+      ))}
+    </div>
+    {reference && (
+      <>
+        <div></div>
+        <figcaption class="mt-2 flex items-center gap-2 font-mono text-[10px] text-muted">
+          <i class="w-4 border-t-[1.5px] border-dashed border-faint"></i>
+          {reference.label}
+        </figcaption>
+      </>
+    )}
+  </div>
+</figure>

@@ -101,3 +101,30 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Página de salud */
+@layer components {
+  .panel {
+    @apply rounded-xl border border-line bg-white p-4 shadow-[0_12px_40px_rgb(40_34_20/0.04)] md:p-5;
+  }
+
+  .panel-title {
+    @apply font-display text-[17px] leading-tight font-bold tracking-[-0.025em];
+  }
+
+  .panel-sub {
+    @apply mt-1 font-mono text-[10px] text-faint;
+  }
+
+  /* Zona de hover de cada punto de una línea */
+  .hit {
+    fill: transparent;
+  }
+  .hit:hover {
+    fill: rgb(22 21 19 / 0.06);
+  }
+
+  .chart-tip {
+    @apply pointer-events-none fixed top-0 left-0 z-50 hidden rounded-md bg-ink px-2 py-1.5 font-mono text-[11px] whitespace-nowrap text-white shadow-lg;
+  }
+}

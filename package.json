@@ -9,7 +9,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "health:sync": "node --env-file-if-exists=.env scripts/health-sync.mjs",
+    "whoop:auth": "node --env-file-if-exists=.env scripts/whoop-auth.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.7",
