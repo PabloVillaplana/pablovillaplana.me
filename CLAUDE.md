@@ -30,7 +30,8 @@ src/
 │   ├── Rings.astro        # Sleep / recovery / strain rings for one day
 │   ├── LineChart.astro    # Single-series line chart used by the health page
 │   ├── HeroPhysics.astro  # Falling, draggable logo tiles in the hero (tech + own brands)
-│   └── SocialLinks.astro  # GitHub / LinkedIn / X / Instagram icons
+│   ├── SocialLinks.astro  # GitHub / LinkedIn / X / Instagram icons
+│   └── WhereNow.astro     # "Now in" section: current city, visited countries and a globe (cobe)
 ├── layouts/
 │   └── BaseLayout.astro   # <head>, fonts, SEO and hreflang tags
 ├── pages/
@@ -41,6 +42,7 @@ src/
 ├── content/
 │   └── projects/          # One markdown file per project
 ├── content.config.ts      # Collection schema (glob loader)
+├── data/places.ts         # Current city and visited places for the globe; edit by hand
 ├── data/site.ts           # Name, X handle, GitHub user, MRR goal
 ├── i18n/ui.ts             # All UI copy, in both languages
 ├── lib/live.ts            # Build-time fetches: StampyCards and Cuadrilly APIs, X followers, GitHub activity

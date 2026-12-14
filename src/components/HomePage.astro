@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SocialLinks from './SocialLinks.astro';
+import WhereNow from './WhereNow.astro';
 import GithubStats from './GithubStats.astro';
 import HealthTeaser from './HealthTeaser.astro';
 import HeroPhysics from './HeroPhysics.astro';
@@ -321,6 +322,8 @@ const goalPct = totalMrr === null ? 0 : Math.min(100, (totalMrr / site.mrrGoal) 
     </section>
 
     <GithubStats lang={lang} />
+
+    <WhereNow lang={lang} />
 
     <!-- Sobre mí -->
     <section id="sobre-mi" class="scroll-mt-6 border-t border-line px-1 py-16 text-center md:px-[7%] md:py-20">

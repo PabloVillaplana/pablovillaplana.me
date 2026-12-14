@@ -1,0 +1,145 @@
+---
+// "Ahora en": la ciudad actual, los países visitados y un globo con un punto
+// por lugar. Los datos están en src/data/places.ts.
+import * as flagSvgs from 'country-flag-icons/string/3x2';
+import { now, visited } from '../data/places';
+import { useTranslations, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const loc = lang === 'es' ? 'es-CR' : 'en-US';
+const regionNames = new Intl.DisplayNames(loc, { type: 'region' });
+const countryName = (code: string) => regionNames.of(code.toUpperCase()) ?? code;
+const flag = (code: string) => (flagSvgs as Record<string, string>)[code.toUpperCase()] ?? '';
+
+const places = now ? [now, ...visited] : [];
+const countries = [...new Set(places.map((p) => p.country.toUpperCase()))].sort((a, b) =>
+  countryName(a).localeCompare(countryName(b), loc),
+);
+const globe = now && {
+  focus: [now.lat, now.lng],
+  now: [now.lat, now.lng],
+  visited: visited.map((p) => [p.lat, p.lng]),
+};
+---
+
+{now && globe && (
+  <section class="pb-16 md:pb-20">
+    <div class="grid items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] md:gap-10">
+      <div>
+        <p class="flex items-center gap-2 text-[11px] font-semibold tracking-[0.12em] text-accent uppercase">
+          <i class="size-[7px] animate-pulse-dot rounded-full bg-live"></i>
+          {t('where.now')}
+        </p>
+        <h2 class="mt-2.5 flex items-center gap-3 font-display text-[clamp(26px,3.2vw,36px)] leading-[1.05] font-bold tracking-[-0.035em]">
+          {now.city}, {countryName(now.country)}
+        </h2>
+
+        {places.length > 1 && (
+          <>
+            <p class="mt-6 text-[13px] text-muted">
+              <strong class="font-display text-[15px] text-ink">{places.length}</strong> {t('where.places')}{' '}
+              <strong class="font-display text-[15px] text-ink">{countries.length}</strong> {t(countries.length === 1 ? 'where.country' : 'where.countries')}
+            </p>
+            <ul class="mt-3 flex flex-wrap gap-1.5" aria-label={t('where.countriesLabel')}>
+              {countries.map((c) => (
+                <li
+                  class="flag size-[22px] overflow-hidden rounded-full border border-line bg-white"
+                  role="img"
+                  aria-label={countryName(c)}
+                  title={countryName(c)}
+                  set:html={flag(c)}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+
+      <div class="relative h-64 overflow-hidden rounded-xl border border-line bg-white shadow-[0_12px_40px_rgb(40_34_20/0.04)] sm:h-80" aria-hidden="true">
+        <canvas
+          class="globe absolute -top-[10%] left-1/2 aspect-square w-[min(135%,600px)] -translate-x-1/2 cursor-grab touch-pan-y opacity-0 transition-opacity duration-700 active:cursor-grabbing"
+          data-globe={JSON.stringify(globe)}
+        ></canvas>
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  /* La bandera 3x2 llena el círculo, recortada por los lados. */
+  .flag :global(svg) {
+    width: 100%;
+    height: 100%;
+    display: block;
+    transform: scale(1.5);
+  }
+</style>
+
+<script>
+  import createGlobe from 'cobe';
+
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const ACCENT: [number, number, number] = [0.91, 0.31, 0.1];
+  const INK: [number, number, number] = [0.09, 0.08, 0.07];
+
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas[data-globe]')) {
+    const data = JSON.parse(canvas.dataset.globe!) as { focus: number[]; now: number[]; visited: number[][] };
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Giro que deja el lugar actual de frente, un poco arriba del centro.
+    let phi = Math.PI - (rad(data.focus[1]) - Math.PI / 2);
+    const theta = Math.max(-0.2, rad(data.focus[0]) - 0.12);
+    let drag: number | null = null;
+    let idleSince = 0;
+
+    const size = () => canvas.offsetWidth;
+    const globe = createGlobe(canvas, {
+      devicePixelRatio: 2,
+      width: size() * 2,
+      height: size() * 2,
+      phi,
+      theta,
+      dark: 0,
+      diffuse: 1.1,
+      mapSamples: 18000,
+      mapBrightness: 5,
+      baseColor: [1, 1, 1],
+      glowColor: [0.98, 0.976, 0.965],
+      markerColor: INK,
+      markers: [
+        ...data.visited.map((p) => ({ location: p as [number, number], size: 0.03 })),
+        { location: data.now as [number, number], size: 0.06, color: ACCENT },
+      ],
+      onRender: (state) => {
+        // Gira despacio y se detiene mientras se arrastra (y un momento después).
+        if (!still && drag === null && performance.now() - idleSince > 2500) phi += 0.0016;
+        state.phi = phi;
+        state.width = size() * 2;
+        state.height = size() * 2;
+      },
+    });
+    requestAnimationFrame(() => (canvas.style.opacity = '1'));
+
+    canvas.addEventListener('pointerdown', (e) => {
+      drag = e.clientX;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (drag === null) return;
+      phi += (e.clientX - drag) / 180;
+      drag = e.clientX;
+    });
+    const release = () => {
+      drag = null;
+      idleSince = performance.now();
+    };
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    window.addEventListener('pagehide', () => globe.destroy(), { once: true });
+  }
+</script>

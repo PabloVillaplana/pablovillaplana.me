@@ -107,6 +107,11 @@ export const ui = {
     'github.repos': 'repositorios públicos',
     'github.less': 'Menos',
     'github.more': 'Más',
+    'where.now': 'Ahora en',
+    'where.places': 'lugares en',
+    'where.country': 'país',
+    'where.countries': 'países',
+    'where.countriesLabel': 'Países',
     'footer.updated': 'Datos actualizados el',
   },
   en: {
@@ -214,6 +219,11 @@ export const ui = {
     'github.repos': 'public repositories',
     'github.less': 'Less',
     'github.more': 'More',
+    'where.now': 'Now in',
+    'where.places': 'places in',
+    'where.country': 'country',
+    'where.countries': 'countries',
+    'where.countriesLabel': 'Countries',
     'footer.updated': 'Data updated on',
   },
 } as const;

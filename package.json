@@ -17,6 +17,8 @@
     "@astrojs/sitemap": "^3.7.7",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.14",
+    "cobe": "^2.2.0",
+    "country-flag-icons": "^1.6.20",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
