@@ -1,5 +1,6 @@
 // Resumen de WHOOP que genera `npm run health:sync` (scripts/health-sync.mjs).
-// El archivo no está en git: si no existe, la página de salud no muestra números.
+// Un workflow diario lo actualiza con un commit. Si no existe, la página de
+// salud no muestra números.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

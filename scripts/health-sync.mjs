@@ -1,12 +1,13 @@
 // Descarga los últimos 12 meses de WHOOP y guarda un resumen en
 // src/data/health.json, que es lo que dibuja la página de salud.
 //
-// Uso: npm run health:sync   (el workflow de deploy lo corre antes del build)
+// Uso: npm run health:sync   (lo corre a diario .github/workflows/health-sync.yml,
+// que luego hace commit del archivo; ese push es el que redespliega el sitio)
 //
 // WHOOP rota el refresh token en cada uso: el anterior deja de servir. Por eso
 // lo primero que hace el script, antes de pedir datos, es guardar el token
-// nuevo como secret del repo. Si algo falla, se reutiliza el último resumen
-// publicado en el sitio para que la página no quede vacía.
+// nuevo como secret del repo. Si algo falla, el resumen que ya está en el repo
+// queda como estaba y la página sigue mostrando los últimos datos buenos.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,7 +16,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, 'src/data/health.json');
-const LIVE_SNAPSHOT = 'https://pablovillaplana.me/health.json';
 
 const API = process.env.WHOOP_API_URL ?? 'https://api.prod.whoop.com/developer';
 const TOKEN_URL = process.env.WHOOP_TOKEN_URL ?? 'https://api.prod.whoop.com/oauth/oauth2/token';
@@ -169,22 +169,8 @@ function save(snapshot) {
   writeFileSync(OUT, JSON.stringify(snapshot));
 }
 
-/** Reutiliza el último resumen publicado; así un fallo no vacía la página. */
-async function reuseLiveSnapshot() {
-  try {
-    const res = await fetch(LIVE_SNAPSHOT, { signal: AbortSignal.timeout(15_000) });
-    const d = res.ok ? await res.json() : null;
-    if (!Array.isArray(d?.days) || d.days.length === 0) throw new Error('no hay resumen publicado');
-    save(d);
-    console.log(`[health] Se reutiliza el resumen publicado el ${d.updatedAt}.`);
-  } catch (e) {
-    warn(`Sin datos de salud: ${e.message}. La página se publica sin números.`);
-  }
-}
-
 if (!WHOOP_CLIENT_ID || !WHOOP_CLIENT_SECRET || !WHOOP_REFRESH_TOKEN) {
-  console.log('[health] Sin credenciales de WHOOP; se usa el último resumen publicado.');
-  await reuseLiveSnapshot();
+  console.log('[health] Sin credenciales de WHOOP; el resumen del repo queda como está.');
 } else {
   try {
     const { access, refresh } = await refreshTokens();
@@ -202,7 +188,7 @@ if (!WHOOP_CLIENT_ID || !WHOOP_CLIENT_SECRET || !WHOOP_REFRESH_TOKEN) {
     save(snapshot);
     console.log(`[health] ${snapshot.days.length} días y ${snapshot.workouts.length} entrenamientos guardados.`);
   } catch (e) {
-    warn(`Falló la lectura de WHOOP: ${e.message}`);
-    await reuseLiveSnapshot();
+    warn(`Falló la lectura de WHOOP: ${e.message}. El resumen del repo queda como está.`);
+    process.exitCode = 1;
   }
 }
